@@ -611,7 +611,8 @@ window.APP = window.APP || {};
       /* 两侧标签各自按 y 排序后强制最小间距，再画引线与文字（labels:false 时不画） */
       if (opt.labels !== false) ['left', 'right'].forEach(function (side) {
         const list = labels[side].sort(function (a, b) { return a.ly - b.ly; });
-        const gap = 30, top = 16, bottom = h - 16;
+        const gap = opt.labelGap || 30, top = 16, bottom = h - 16;
+        const labelSize = opt.labelSize || 11;
         let prev = -1e9;
         list.forEach(function (L) {
           L.ly = Math.max(L.ly, prev + gap, top);
@@ -627,12 +628,14 @@ window.APP = window.APP || {};
           const tx = side === 'right' ? cx + R + 8 : cx - R - 8;
           const anchor = side === 'right' ? 'start' : 'end';
           const elbow = side === 'right' ? tx - 6 : tx + 6;
+          const valTxt = fmt(L.value, opt.digits) + (opt.unit || '');
+          const pctTxt = (L.frac * 100).toFixed(2) + '%';
           s += '<polyline points="' + L.ax.toFixed(1) + ',' + L.ay.toFixed(1) + ' ' + elbow + ',' + L.ly.toFixed(1) +
             ' ' + tx + ',' + L.ly.toFixed(1) + '" fill="none" stroke="' + L.color + '" stroke-width="1"/>';
-          s += '<text x="' + tx + '" y="' + (L.ly - 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" fill="' +
+          s += '<text x="' + tx + '" y="' + (L.ly - 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
             L.color + '">' + esc(L.name) + '</text>';
-          s += '<text x="' + tx + '" y="' + (L.ly + 11).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" fill="' +
-            L.color + '">' + (L.frac * 100).toFixed(2) + '% (' + fmt(L.value, opt.digits) + (opt.unit || '') + ')</text>';
+          s += '<text x="' + tx + '" y="' + (L.ly + 11).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
+            L.color + '">' + esc(opt.labelValueFirst ? valTxt + ' · ' + pctTxt : pctTxt + ' (' + valTxt + ')') + '</text>';
         });
       });
       s += '</svg>';

@@ -343,6 +343,84 @@ select.dsc-field {
 .dsc-multiselect__opt--child { padding-left: 26px; }
 .dsc-multiselect__group { font-size: var(--fs-sm); color: var(--color-text-tertiary); padding: 6px 6px 2px; }
 
+/* 行政区域树多选：省 → 市 → 区县（搜索 / 多选 / 全选 / 半选） */
+.dsc-region { position: relative; width: 230px; min-width: 0; }
+.dsc-region__box {
+  width: 100%; min-height: 34px; padding: 4px 26px 4px 8px;
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  background: #FFF; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  cursor: pointer; position: relative; overflow: hidden;
+}
+.dsc-region__box:hover { border-color: var(--color-primary-hover); }
+.dsc-region__box::after {
+  content: ''; position: absolute; right: 8px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%);
+  background: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.dsc-region__ph { color: var(--color-text-tertiary); font-size: 13px; line-height: 24px; }
+.dsc-region__chip {
+  display: inline-flex; align-items: center; max-width: 82px; height: 22px; padding: 0 6px;
+  background: var(--color-primary-light); color: var(--color-primary);
+  border-radius: var(--radius-sm); font-size: 12px; line-height: 1; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.dsc-region__chip--all { max-width: 100%; }
+.dsc-region__panel {
+  position: absolute; z-index: 70; top: calc(100% + 4px); left: 0; width: 380px;
+  max-width: calc(100vw - 24px); padding: 8px; background: #FFF;
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg); display: none;
+}
+.dsc-region--open .dsc-region__panel { display: block; }
+.dsc-region__search {
+  display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px;
+  background: #FAFBFC; border: 1px solid var(--color-border-light); border-radius: var(--radius-sm);
+}
+.dsc-region__search input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13px; color: #333; }
+.dsc-region__tools {
+  display: flex; align-items: center; gap: 10px; padding: 7px 4px 6px;
+  border-bottom: 1px solid var(--color-divider); font-size: 12px;
+}
+.dsc-region__tools span { color: var(--color-primary); cursor: pointer; }
+.dsc-region__tools span:hover { text-decoration: underline; }
+.dsc-region__count { margin-left: auto; color: var(--color-text-tertiary) !important; cursor: default !important; text-decoration: none !important; }
+.dsc-region__close { color: var(--color-text-tertiary) !important; }
+.dsc-region__tree { max-height: 278px; overflow: auto; padding: 4px 2px 2px; }
+.dsc-region__row {
+  display: flex; align-items: center; gap: 2px; min-height: 28px; padding: 0 4px;
+  border-radius: var(--radius-sm);
+}
+.dsc-region__row:hover, .dsc-region__leaf:hover { background: #F2F7FF; }
+.dsc-region__caret {
+  width: 18px; height: 26px; flex: 0 0 auto; padding: 0; border: 0; background: transparent;
+  display: grid; place-items: center; color: #8C93A0; cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+.dsc-region__caret.is-open { transform: rotate(90deg); }
+.dsc-region__chev {
+  display: block; width: 6px; height: 6px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.dsc-region__check {
+  display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0;
+  font-size: 13px; color: #333; cursor: pointer;
+}
+.dsc-region__check input, .dsc-region__leaf input { flex: 0 0 auto; margin: 0; accent-color: var(--color-primary); }
+.dsc-region__check span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsc-region__check em { flex: 0 0 auto; margin-left: auto; font-style: normal; font-size: 11px; color: #B0B7C3; }
+.dsc-region__children { display: none; padding-left: 18px; }
+.dsc-region__children.is-open { display: block; }
+.dsc-region__leaf {
+  display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 6px 2px 4px;
+  border-radius: var(--radius-sm); font-size: 13px; color: #4A5568; cursor: pointer;
+}
+.dsc-region__empty { padding: 20px 8px; text-align: center; font-size: 12px; color: var(--color-text-tertiary); }
+@media (max-width: 1500px) {
+  .dsc-region { width: 210px; }
+  .dsc-region__panel { width: 340px; }
+  .dsc-region__tree { max-height: 238px; }
+}
+
 /* 组织联想选择 */
 .org-select { position: relative; }
 .org-select__input { padding-right: 26px; }

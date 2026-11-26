@@ -141,6 +141,243 @@ window.APP = window.APP || {};
   };
 
   /* ============================================================
+     行政区域树多选（省 → 市 → 区县；支持模糊搜索、多选、全选）
+     组件的 selected 只保存区县叶子路径；父节点用全选 / 半选状态回显，
+     这样查询条件与导出不会被省 / 市 / 区县三套值重复计数。
+     ============================================================ */
+  const REGION_CARET = '<span class="dsc-region__chev"></span>';
+
+  D.regionPicker = function (opt) {
+    opt = opt || {};
+    const ph = opt.ph || '请选择区域';
+    return '<div class="dsc-region" data-region data-region-ph="' + esc(ph) +
+      '" data-region-key="' + esc(opt.key || '') + '" data-region-value="' + esc(JSON.stringify(opt.value || [])) + '">' +
+      '<div class="dsc-region__box" data-region-box><span class="dsc-region__ph">' + esc(ph) + '</span></div>' +
+      '<div class="dsc-region__panel">' +
+      '<div class="dsc-region__search">' +
+      '<input type="text" data-region-search placeholder="搜索省 / 市 / 区县" autocomplete="off"/></div>' +
+      '<div class="dsc-region__tools"><span data-region-all>全选</span><span data-region-none>清空</span>' +
+      '<span class="dsc-region__count" data-region-count>已选 0 个区县</span>' +
+      '<span class="dsc-region__close" data-region-close>收起</span></div>' +
+      '<div class="dsc-region__tree dsc-scroll" data-region-tree></div>' +
+      '</div>' +
+      '<input type="hidden" data-ck-field="' + esc(opt.field || '区域') + '" value=""/>' +
+      '</div>';
+  };
+
+  function regionInit(el, tree) {
+    const leaves = [];
+    const nodePaths = {};
+    (tree || []).forEach(function (p) {
+      const pp = p.label;
+      const pPaths = [];
+      (p.children || []).forEach(function (c) {
+        const cp = pp + '/' + c.label;
+        const cPaths = [];
+        (c.children || []).forEach(function (d) {
+          const dp = cp + '/' + d.label;
+          leaves.push({ path: dp, label: d.label, city: c.label, province: p.label });
+          cPaths.push(dp);
+        });
+        nodePaths[cp] = cPaths;
+        pPaths.push.apply(pPaths, cPaths);
+      });
+      nodePaths[pp] = pPaths;
+    });
+    let initial = [];
+    try { initial = JSON.parse(el.getAttribute('data-region-value') || '[]'); } catch (e) { initial = []; }
+    const leafSet = {};
+    leaves.forEach(function (leaf) { leafSet[leaf.path] = 1; });
+    el.__rp = {
+      tree: tree || [], leaves: leaves, nodePaths: nodePaths,
+      selected: new Set((initial || []).filter(function (p) { return leafSet[p]; })),
+      expanded: new Set()
+    };
+    regionRender(el);
+  }
+
+  function regionPaths(el, path) {
+    return (el.__rp.nodePaths || {})[path] || [];
+  }
+  function regionState(el, paths) {
+    let n = 0;
+    paths.forEach(function (p) { if (el.__rp.selected.has(p)) n++; });
+    return n === 0 ? 'none' : (n === paths.length ? 'all' : 'some');
+  }
+  function regionParentRow(kind, path, label, count, state, open, children) {
+    return '<div class="dsc-region__node dsc-region__node--' + kind + '">' +
+      '<div class="dsc-region__row">' +
+      '<button type="button" class="dsc-region__caret' + (open ? ' is-open' : '') +
+      '" data-region-toggle="' + esc(path) + '" aria-label="展开 / 收起">' + REGION_CARET + '</button>' +
+      '<label class="dsc-region__check"><input type="checkbox" value="' + esc(path) +
+      '" data-region-parent="' + esc(path) + '" data-state="' + state + '"' +
+      (state === 'all' ? ' checked' : '') + '/>' +
+      '<span>' + esc(label) + '</span><em>' + count + '</em></label></div>' +
+      '<div class="dsc-region__children' + (open ? ' is-open' : '') + '">' + children + '</div></div>';
+  }
+  function regionLeafRow(path, label, checked) {
+    return '<label class="dsc-region__leaf"><input type="checkbox" value="' + esc(path) +
+      '" data-region-leaf="' + esc(path) + '"' + (checked ? ' checked' : '') +
+      '/><span>' + esc(label) + '</span></label>';
+  }
+
+  function regionRenderTree(el) {
+    const rp = el.__rp;
+    const treeHost = el.querySelector('[data-region-tree]');
+    if (!treeHost) return;
+    const kw = (el.querySelector('[data-region-search]').value || '').trim();
+    const hit = function (s) { return !kw || s.indexOf(kw) >= 0; };
+    let html = '';
+    rp.tree.forEach(function (p) {
+      const pMatch = hit(p.label);
+      const cityHtml = (p.children || []).map(function (c) {
+        const cp = p.label + '/' + c.label;
+        const cMatch = pMatch || hit(c.label);
+        const leafHtml = (c.children || []).map(function (d) {
+          const dp = cp + '/' + d.label;
+          if (!(cMatch || hit(d.label))) return '';
+          return regionLeafRow(dp, d.label, rp.selected.has(dp));
+        }).join('');
+        if (!leafHtml) return '';
+        const paths = regionPaths(el, cp);
+        const open = !!kw || rp.expanded.has(cp);
+        return regionParentRow('city', cp, c.label, paths.length, regionState(el, paths), open, leafHtml);
+      }).join('');
+      if (!cityHtml) return;
+      const paths = regionPaths(el, p.label);
+      const open = !!kw || rp.expanded.has(p.label);
+      html += regionParentRow('province', p.label, p.label, paths.length,
+        regionState(el, paths), open, cityHtml);
+    });
+    treeHost.innerHTML = html || '<div class="dsc-region__empty">未找到匹配区域</div>';
+    treeHost.querySelectorAll('[data-region-parent][data-state="some"]').forEach(function (x) {
+      x.indeterminate = true;
+    });
+  }
+
+  function regionRenderBox(el) {
+    const rp = el.__rp;
+    const vals = Array.from(rp.selected);
+    const total = rp.leaves.length;
+    const box = el.querySelector('[data-region-box]');
+    const count = el.querySelector('[data-region-count]');
+    const hidden = el.querySelector('input[data-ck-field]');
+    if (count) count.textContent = '已选 ' + vals.length + ' 个区县';
+    if (hidden) hidden.value = !vals.length ? '' : (vals.length >= total ? '全部区域' : '已选区县 ' + vals.length + ' 个');
+    if (!box) return;
+    if (!vals.length) {
+      box.innerHTML = '<span class="dsc-region__ph">' + esc(el.getAttribute('data-region-ph') || '请选择区域') + '</span>';
+      return;
+    }
+    if (vals.length >= total) {
+      box.innerHTML = '<span class="dsc-region__chip dsc-region__chip--all" title="全部区县">全部区域（' +
+        total + '个区县）</span>';
+      return;
+    }
+    let html = vals.slice(0, 2).map(function (p) {
+      const label = p.split('/').pop();
+      return '<span class="dsc-region__chip" title="' + esc(p) + '">' + esc(label) + '</span>';
+    }).join('');
+    if (vals.length > 2) html += '<span class="dsc-region__chip">+' + (vals.length - 2) + '</span>';
+    box.innerHTML = html;
+  }
+
+  function regionRender(el) {
+    regionRenderTree(el);
+    regionRenderBox(el);
+  }
+  function regionEmit(el) {
+    if (!el || !el.__rp || typeof CustomEvent !== 'function') return;
+    el.dispatchEvent(new CustomEvent('regionchange', {
+      bubbles: true,
+      detail: { values: Array.from(el.__rp.selected) }
+    }));
+  }
+  function regionCloseAll(root) {
+    root.querySelectorAll('.dsc-region--open').forEach(function (x) { x.classList.remove('dsc-region--open'); });
+  }
+  D.regionClear = function (el) {
+    if (!el || !el.__rp) return;
+    el.__rp.selected.clear();
+    el.__rp.expanded.clear();
+    const search = el.querySelector('[data-region-search]');
+    if (search) search.value = '';
+    regionRender(el);
+    regionEmit(el);
+  };
+  D.regionValues = function (el) {
+    return el && el.__rp ? Array.from(el.__rp.selected) : [];
+  };
+  D.bindRegionPickers = function (root, tree) {
+    const box = typeof root === 'string' ? document.querySelector(root) : root;
+    if (!box) return;
+    box.querySelectorAll('[data-region]').forEach(function (el) {
+      if (!el.__rp) regionInit(el, tree || D.REGION_TREE || []);
+    });
+    if (box.__regionBound) return;
+    box.__regionBound = true;
+    box.addEventListener('click', function (e) {
+      const el = e.target.closest('[data-region]');
+      if (!el) { regionCloseAll(box); return; }
+      const toggle = e.target.closest('[data-region-toggle]');
+      if (toggle) {
+        const p = toggle.getAttribute('data-region-toggle');
+        if (el.__rp.expanded.has(p)) el.__rp.expanded.delete(p); else el.__rp.expanded.add(p);
+        regionRenderTree(el);
+        e.preventDefault(); e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-region-box]')) {
+        const open = !el.classList.contains('dsc-region--open');
+        regionCloseAll(box);
+        if (open) el.classList.add('dsc-region--open');
+        e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-region-all]')) {
+        el.__rp.leaves.forEach(function (leaf) { el.__rp.selected.add(leaf.path); });
+        regionRender(el); regionEmit(el); e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-region-none]')) {
+        el.__rp.selected.clear(); regionRender(el); regionEmit(el); e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-region-close]')) {
+        el.classList.remove('dsc-region--open'); e.stopPropagation(); return;
+      }
+      if (e.target.closest('.dsc-region__panel')) e.stopPropagation();
+    });
+    box.addEventListener('change', function (e) {
+      const el = e.target.closest('[data-region]');
+      if (!el || !el.__rp) return;
+      const parent = e.target.closest('[data-region-parent]');
+      if (parent) {
+        const paths = regionPaths(el, parent.getAttribute('data-region-parent'));
+        paths.forEach(function (p) {
+          if (parent.checked) el.__rp.selected.add(p); else el.__rp.selected.delete(p);
+        });
+        regionRender(el); regionEmit(el); return;
+      }
+      const leaf = e.target.closest('[data-region-leaf]');
+      if (leaf) {
+        const p = leaf.getAttribute('data-region-leaf');
+        if (leaf.checked) el.__rp.selected.add(p); else el.__rp.selected.delete(p);
+        regionRender(el); regionEmit(el);
+      }
+    });
+    box.addEventListener('input', function (e) {
+      const input = e.target.closest('[data-region-search]');
+      if (input) regionRenderTree(input.closest('[data-region]'));
+    });
+    if (!D.__regionDocBound) {
+      D.__regionDocBound = true;
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-region]')) return;
+        document.querySelectorAll('.dsc-region--open').forEach(function (x) {
+          x.classList.remove('dsc-region--open');
+        });
+      });
+    }
+  };
+
+  /* ============================================================
      组织联想选择（BR-1：文本长度为 0 显示全部，≠0 过滤联想）
      ============================================================ */
   D.orgSelect = function (opt) {

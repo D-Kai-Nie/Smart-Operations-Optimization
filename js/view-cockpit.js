@@ -147,12 +147,13 @@
   D.ckActions = actions;   // 供合规看板等页面复用同一套筛选条底栏（展开 + 查询/清空/重置）
   /* filterFoot / setFilterMore 由 view-cockpit-shared.js 提供 */
   /* adv：true → 展开/收起开关（data-ck-adv）；{ attr, label } → 自定义属性与文案 */
-  function actions(adv) {
+  function actions(adv, extra) {
     const a = adv === true ? { attr: 'data-ck-adv', label: '展开' } : (adv || null);
     return filterFoot({
       advAttr: a && a.attr ? a.attr : '',
       advLabel: a && a.label,
-      advOn: !!(a && a.on)
+      advOn: !!(a && a.on),
+      extra: extra || ''
     });
   }
   /* 带状态的「展开 / 收起」入口：重绘后文案必须与 CS.advanced 的实际显隐一致，
@@ -349,10 +350,14 @@
         if (box) {
           box.querySelectorAll('[data-ck-field]').forEach(function (f) { f.value = ''; });
           box.querySelectorAll('.ck-field--date').forEach(function (d) { d.textContent = '　~　'; });
+          box.querySelectorAll('[data-region]').forEach(function (rp) { D.regionClear(rp); });
         }
         showConds(el, []);
       } },
-      { sel: '[data-ck-reset]', fn: function () { D.toast('已重置查询条件'); D.render(); } },
+      { sel: '[data-ck-reset]', fn: function () {
+        if (D.cockpitState) { D.cockpitState.regionIn = []; D.cockpitState.regionSmall = []; }
+        D.toast('已重置查询条件'); D.render();
+      } },
       { sel: '[data-ck-adv]', fn: function (el) {
         /* 展开状态按「本筛选条」自己的 DOM 判定，不再用全局 CS.advanced：
            一页里有多条筛选（F3 项目驾驶舱最多 8 条）时，全局标志会让第二条的首次点击变成收起 */

@@ -15,8 +15,12 @@ window.APP = window.APP || {};
     metric: 'costDown',        // 指标总览当前页签
     settleGrain: '日',         // 结算日期粒度
     inGrain: '日',             // 招标开始日期粒度
-    matSmall: '普通钢筋',      // 物资小类
+    matCustom: '水泥',          // 物资小类分析第 4 张自定义主材
+    matGrain: '月',             // 采购物资日期粒度
+    regionIn: [],               // 物资进场数据区域选择（D.render 后保留）
+    regionSmall: [],            // 物资小类分析区域选择（D.render 后保留）
     boardTab: 'project',
+    boardTops: { project: 10, supplier: 10, material: 10 }, // 三个榜单各自 TOP 条数
     advanced: false,
     sortKey: '', sortDir: 'asc'
   };
@@ -77,7 +81,7 @@ window.APP = window.APP || {};
       : '';
     return '<div class="ck-filter__foot">' + adv +
       '<span class="ck-filter__hint"' + (o.hint ? '' : ' hidden') + '>' + esc(o.hint || '') + '</span>' +
-      '<span class="ck-filter__foot-right">' +
+      '<span class="ck-filter__foot-right">' + (o.extra || '') +
       '<button class="ck-btn ck-btn--primary" ' + (o.queryAttr || 'data-ck-query') + '>查询</button>' +
       '<button class="ck-link" ' + (o.clearAttr || 'data-ck-clear') + '>清空</button>' +
       '<button class="ck-link" ' + (o.resetAttr || 'data-ck-reset') + '>重置</button>' +
