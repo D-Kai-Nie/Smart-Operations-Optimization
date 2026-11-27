@@ -178,7 +178,7 @@
     /* 物资结算明细：列序同 Axure（单据信息 → 物料 → 金额 → 降本），默认展示常用列，
        其余 20+ 字段在「列设置」里可加 */
     settlement: ['idx', 'org2', 'org3', 'project', 'settleCode', 'matSmall', 'unit', 'qty',
-      'priceTax', 'amtTax', 'costDown', 'bargainDown', 'benefit'],
+      'priceTax', 'amtTax', 'costDown', 'bargainDown', 'benefit', 'pickUnit'],
     /* 采购报表明细：默认 13 列（对齐样例表头） */
     contract: ['idx', 'name', 'org2', 'org3', 'project', 'code', 'category', 'type', 'status',
       'source', 'sourceCode', 'tpl', 'owner'],
