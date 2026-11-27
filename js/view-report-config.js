@@ -66,7 +66,8 @@
       C('bargainDown', '二次议价成本降低率', 150, { num: true, pct: true }),
       C('benefit', '采购效益率', 110, { num: true, pct: true }),
       C('contractCode', '合同编号', 150, { link: true }), C('orderCode', '订单编号', 150, { link: true }),
-      C('receiveCode', '收料单号', 150, { link: true }), C('pickCode', '领料单号', 150, { link: true })
+      C('receiveCode', '收料单号', 150, { link: true }), C('pickCode', '领料单号', 150, { link: true }),
+      C('pickUnit', '领料单位', 190)
     ],
     /* 附录 B 合同明细 */
     contract: [
@@ -213,6 +214,8 @@
           { name: 'orderCode', label: '订单编号', type: 'text', ph: '请输入' },
           { name: 'receiveCode', label: '收料单号', type: 'text', ph: '请输入' },
           { name: 'pickCode', label: '领料单号', type: 'text', ph: '请输入' },
+          { name: 'pickUnit', label: '领料单位', type: 'select',
+            options: (D.subcontractSuppliers || []).map(function (s) { return s.name; }) },
           { name: 'matBig', label: '物料大类', type: 'select', options: D.material.big },
           { name: 'matSmall', label: '物料小类', type: 'tree', options: [
             { label: '钢材', children: D.material.small.slice(0, 24).map(function (x) { return { value: x, label: x }; }) },

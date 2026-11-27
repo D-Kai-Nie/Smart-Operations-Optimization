@@ -19,11 +19,11 @@
       { key: 'report-purchase', name: '采购数据报表', page: 'report', params: { ds: 'purchase' }, desc: '局级总览 + 合同明细 70+ 字段' }
     ] },
     { key: 'material', name: '物资管理', desc: '物资管理看板 / 物资数据报表', children: [
-      { key: 'material-board', name: '物资管理看板', page: 'material-board', desc: '看板内容待补充' },
+      { key: 'material-board', name: '物资管理看板', page: 'material-board', desc: '物资指标总览 / 六项降本 / 闲置物资' },
       { key: 'report-material', name: '物资数据报表', page: 'report', params: { ds: 'material' }, desc: '物资结算明细 45+ 字段' }
     ] },
     { key: 'supplier', name: '资源管理', desc: '资源管理看板 / 资源数据报表', children: [
-      { key: 'supplier-board', name: '资源管理看板', page: 'supplier-board', desc: '看板内容待补充' },
+      { key: 'supplier-board', name: '资源管理看板', page: 'supplier-board', desc: '资源指标总览 / 在库与使用 / 履约分析' },
       { key: 'report-supplier', name: '资源数据报表', page: 'report', params: { ds: 'supplier' }, desc: '资源明细 / 合作分析' }
     ] },
     { key: 'asset', name: '资产管理', desc: '资产管理看板 / 资产数据报表', children: [
@@ -73,6 +73,12 @@
       if (!D.scope.valid) return false;
       if (D.scope.level === 2) return name === D.scope.name;
       return name === D.scope.name || name === D.scope.org2;
+    },
+    shouldMask: function (name) {
+      return D.scope.maskRank() && !D.scope.isSelf(name);
+    },
+    maskValue: function (name, value) {
+      return D.scope.shouldMask(name) ? '—' : value;
     }
   };
 
@@ -153,8 +159,16 @@
     });
     return q;
   }
+  D.navParams = function (page, params) {
+    const current = D.route.params || {};
+    let currentOrg = current.org || '';
+    /* 非法组织视角不向后传递，避免侧栏导航一直停留在「无数据权限」 */
+    if (D.scope && !D.scope.valid) currentOrg = '';
+    if (!currentOrg && D.scope && D.scope.valid && D.scope.level > 1) currentOrg = D.scope.name;
+    return Object.assign({ page: page }, currentOrg ? { org: currentOrg } : {}, params || {});
+  };
   D.nav = function (page, params) {
-    const merged = Object.assign({ page: page }, params || {});
+    const merged = D.navParams(page, params);
     const qs = Object.keys(merged).filter(function (k) { return merged[k] != null && merged[k] !== ''; })
       .map(function (k) { return k + '=' + encodeURIComponent(merged[k]); }).join('&');
     location.search = '?' + qs;
@@ -301,6 +315,9 @@
     const fn = D.pages[q.page] || D.pages.cockpit;
     /* 页面级生命周期：离开 / 重绘前清理上一页的定时器等资源 */
     if (D.__activePage && D.__activePage.leave) D.__activePage.leave();
+    /* 分页 / 排序回调属于「当前页」，重绘前先清空，避免上一页的回调误处理新页面事件 */
+    D.__pagerCb = null;
+    D.__sortCb = null;
     const container = document.getElementById('pageContainer');
     if (D.beginRender) D.beginRender(container);
     container.innerHTML = '';
@@ -338,7 +355,8 @@
     '.dsc-tabs__item', '.ck-tab', '.ck-link--adv', '.dsc-colgear', '.scr-seg__item',
     '[data-ck-metric]', '[data-mb-metric]', '[data-ab-metric]', '[data-pb-metric]',
     '[data-mb-save]', '[data-sb-go]', '[data-pj-metric]', '[data-cstat]',
-    '[data-goto-report]', '.dsc-kpi--clickable', '.drill-path__crumb'
+    '[data-goto-report]', '.dsc-kpi--clickable', '.drill-path__crumb',
+    '[data-amt-jump]', '[data-amt-last]', '.ck-board__link', '#ckPie'
   ].join(', ');
 
   function markKeyFocus(container) {
@@ -346,18 +364,46 @@
       if (el.hasAttribute('tabindex')) return;
       el.setAttribute('tabindex', '0');
       const isTab = el.classList.contains('dsc-tabs__item') || el.classList.contains('ck-tab');
-      el.setAttribute('role', isTab ? 'tab' : 'button');
+      /* 已有语义的节点（如榜单里的 role="link"）不被覆盖 */
+      if (!el.getAttribute('role')) el.setAttribute('role', isTab ? 'tab' : 'button');
     });
   }
+  D.markKeyFocus = markKeyFocus;
 
-  /* Enter / Space 激活聚焦元素（div/span 默认不响应键盘） */
+  /* Enter / Space 激活聚焦元素（div/span 默认不响应键盘）。
+     图表热区采用 roving tabindex：当前列 0、其余 -1，所以 -1 的图表热区也要能触发。 */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
     const el = e.target;
-    if (!el || !el.getAttribute || el.getAttribute('tabindex') !== '0') return;
+    if (!el || !el.getAttribute) return;
+    const ti = el.getAttribute('tabindex');
+    const rovingChart = ti === '-1' && el.getAttribute('role') === 'button' &&
+      el.hasAttribute && el.hasAttribute('data-combo-index');
+    if (ti !== '0' && !rovingChart) return;
     if (/^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(el.tagName)) return;
     e.preventDefault();
     el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  /* 图表热区方向键切换：同一张图内左右 / 上下移动焦点，不改变现有鼠标点击逻辑 */
+  document.addEventListener('keydown', function (e) {
+    const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1
+      : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 0;
+    if (!dir) return;
+    const el = e.target;
+    if (!el || !el.getAttribute || el.getAttribute('role') !== 'button' ||
+      !el.hasAttribute || !el.hasAttribute('data-combo-index')) return;
+    const svg = el.closest && el.closest('svg');
+    if (!svg) return;
+    const list = Array.prototype.slice.call(svg.querySelectorAll('[data-combo-index][role="button"]'));
+    const i = list.indexOf(el);
+    if (i < 0) return;
+    const next = list[i + dir];
+    e.preventDefault();
+    if (!next) return;
+    el.setAttribute('tabindex', '-1');
+    next.setAttribute('tabindex', '0');
+    next.focus();
   });
 
   /* ============================================================

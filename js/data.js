@@ -92,6 +92,18 @@ window.APP = window.APP || {};
   });
   D.subOrgsByParent = {};
   D.subOrgs.forEach(function (s) { (D.subOrgsByParent[s.parent] = D.subOrgsByParent[s.parent] || []).push(s); });
+  /* 实施单位组织树：局总部 → 二级单位 → 三级单位；供局驾驶舱筛选条的树选择使用 */
+  D.orgTree = function () {
+    return [{
+      label: '局总部', full: '中国建筑第八工程局有限公司',
+      children: D.orgs.map(function (o) {
+        return {
+          label: o.name,
+          children: (D.subOrgsByParent[o.name] || []).map(function (s) { return { label: s.name }; })
+        };
+      })
+    }];
+  };
 
   /* ============================================================
      报表口径：二级单位采购指标（数值对齐《采购报表总览》样例）
@@ -137,6 +149,30 @@ window.APP = window.APP || {};
   D.REPORT_UNITS = REPORT_UNITS;
   D.REPORT_BUREAU = BUREAU_KPI;
   D.reportUnitMetrics = reportUnitMetrics;
+  /* 2025 年上年度样例快照：仅供「采购金额卡 → 上年度」深链接落点展示，
+     金额按单位稳定系数缩放、率值小幅回退；不是正式历史数据源。 */
+  D.reportUnitMetrics2025 = function (name) {
+    const base = reportUnitMetrics(name);
+    if (!base) return null;
+    const idx = Math.max(0, D.orgs.map(function (o) { return o.name; }).indexOf(name));
+    const k = 0.72 + (idx % 7) * 0.012;
+    const mat = D.round(base.mat * k, 2);
+    const lab = D.round(base.lab * k, 2);
+    const spec = D.round(base.spec * k, 2);
+    return Object.assign({}, base, {
+      mat: mat, lab: lab, spec: spec, sum: D.round(mat + lab + spec, 2),
+      cdMat: D.round(base.cdMat - 0.45, 2),
+      cdSpec: D.round(base.cdSpec - 0.35, 2),
+      cdSum: D.round(base.cdSum - 0.40, 2),
+      benefit: D.round(base.benefit - 1.20, 2),
+      central: D.round(base.central - 1.10, 2),
+      subCentral: D.round(base.subCentral - 0.80, 2),
+      direct: D.round(base.direct - 0.90, 2),
+      plan: D.round(base.plan - 0.60, 2),
+      lead: D.round(base.lead + 0.80, 1),
+      downPct: D.round(base.downPct - 0.30, 2)
+    });
+  };
   /* 法定全称 → 短名 反查（看板按全称列出单位）。
      样例里另有 4 家单位（上海分公司 / 浙江建设 / 华中建设 / 新型建造）不在本原型 21 家口径里，
      其指标数值在报表口径中借给了对应的 4 家单位，这里登记别名以便两页能对上 */
@@ -269,16 +305,64 @@ window.APP = window.APP || {};
     return { qty: n, unit: unit };
   }
   const CITY_BY_AREA = {
-    '华东地区': ['杭州市', '宁波市', '温州市', '南京市', '苏州市', '济南市', '青岛市', '合肥市', '上海市'],
+    '华东地区': ['杭州市', '宁波市', '温州市', '南京市', '苏州市', '无锡市', '济南市', '青岛市',
+      '淄博市', '德州市', '日照市', '济宁市', '合肥市', '福州市', '漳州市', '上海市'],
     '华北地区': ['北京市', '天津市', '石家庄市', '太原市', '呼和浩特市'],
-    '华南地区': ['广州市', '深圳市', '南宁市', '海口市', '厦门市'],
-    '华中地区': ['武汉市', '长沙市', '郑州市', '南昌市'],
-    '西南地区': ['成都市', '重庆市', '昆明市', '贵阳市'],
+    '华南地区': ['广州市', '深圳市', '南宁市', '海口市', '三亚市', '厦门市'],
+    '华中地区': ['武汉市', '长沙市', '郑州市', '南昌市', '三门峡市'],
+    '西南地区': ['成都市', '重庆市', '昆明市', '贵阳市', '内江市'],
     '东北地区': ['沈阳市', '大连市', '长春市', '哈尔滨市'],
-    '西北地区': ['西安市', '兰州市', '西宁市', '银川市', '乌鲁木齐市']
+    '西北地区': ['西安市', '兰州市', '西宁市', '银川市', '乌鲁木齐市', '榆林市', '哈密市']
   };
   D.areas = AREAS;
   D.areaCities = CITY_BY_AREA;
+
+  /* 城市 → 省级简称（项目驾驶舱定位图用；与 js/china-map.js 的 short 对齐） */
+  D.CITY_PROVINCE = {
+    '杭州市': '浙江', '宁波市': '浙江', '温州市': '浙江', '南京市': '江苏', '苏州市': '江苏',
+    '无锡市': '江苏', '济南市': '山东', '青岛市': '山东', '淄博市': '山东', '德州市': '山东',
+    '日照市': '山东', '济宁市': '山东', '合肥市': '安徽', '上海市': '上海',
+    '北京市': '北京', '天津市': '天津', '石家庄市': '河北', '太原市': '山西', '呼和浩特市': '内蒙古',
+    '广州市': '广东', '深圳市': '广东', '南宁市': '广西', '海口市': '海南', '三亚市': '海南',
+    '厦门市': '福建', '福州市': '福建', '漳州市': '福建',
+    '武汉市': '湖北', '长沙市': '湖南', '郑州市': '河南', '三门峡市': '河南', '南昌市': '江西',
+    '成都市': '四川', '重庆市': '重庆', '昆明市': '云南', '贵阳市': '贵州', '内江市': '四川',
+    '沈阳市': '辽宁', '大连市': '辽宁', '长春市': '吉林', '哈尔滨市': '黑龙江',
+    '西安市': '陕西', '榆林市': '陕西', '兰州市': '甘肃', '西宁市': '青海', '银川市': '宁夏',
+    '乌鲁木齐市': '新疆', '哈密市': '新疆'
+  };
+  /* 省级简称 → 七大区域：项目名称带地域线索时，区域必须跟着城市走，不能继续按索引分配 */
+  const PROVINCE_AREA = {
+    '上海': '华东地区', '江苏': '华东地区', '浙江': '华东地区', '安徽': '华东地区',
+    '福建': '华东地区', '江西': '华东地区', '山东': '华东地区',
+    '北京': '华北地区', '天津': '华北地区', '河北': '华北地区', '山西': '华北地区',
+    '内蒙古': '华北地区',
+    '广东': '华南地区', '广西': '华南地区', '海南': '华南地区',
+    '河南': '华中地区', '湖北': '华中地区', '湖南': '华中地区',
+    '重庆': '西南地区', '四川': '西南地区', '贵州': '西南地区', '云南': '西南地区',
+    '辽宁': '东北地区', '吉林': '东北地区', '黑龙江': '东北地区',
+    '陕西': '西北地区', '甘肃': '西北地区', '青海': '西北地区', '宁夏': '西北地区',
+    '新疆': '西北地区'
+  };
+  /* 项目名称里的地域线索：命中后城市 / 区域按线索取，未命中的仍按索引均匀分布。
+     线索从具体到宽泛排列（如「华中科技」要先于「同济」），避免被更宽的词抢先命中。 */
+  const PROJECT_CITY_HINTS = [
+    ['济南', '济南市'], ['淄博', '淄博市'], ['德州', '德州市'], ['日照', '日照市'],
+    ['汶上', '济宁市'], ['莱西', '青岛市'], ['王舍人', '济南市'],
+    ['华中科技', '武汉市'], ['流芳', '武汉市'], ['人福医药', '武汉市'], ['同济', '上海市'],
+    ['临港', '上海市'], ['滨江', '杭州市'],
+    ['榆林', '榆林市'], ['福州', '福州市'], ['漳州', '漳州市'], ['厦门', '厦门市'],
+    ['南宁', '南宁市'], ['重庆', '重庆市'], ['内江', '内江市'], ['三门峡', '三门峡市'],
+    ['福田', '深圳市'], ['三亚', '三亚市'], ['青海', '西宁市'], ['西宁', '西宁市'],
+    ['哈密', '哈密市'], ['合肥', '合肥市'], ['安徽', '合肥市'], ['平谷', '北京市'],
+    ['无锡', '无锡市'], ['惠山', '无锡市'], ['山东省第二康复', '济南市']
+  ];
+  function cityHintOf(name) {
+    for (let k = 0; k < PROJECT_CITY_HINTS.length; k++) {
+      if (name.indexOf(PROJECT_CITY_HINTS[k][0]) >= 0) return PROJECT_CITY_HINTS[k][1];
+    }
+    return '';
+  }
 
   D.projects = PROJECT_NAMES.map(function (nm, i) {
     const rnd = seedRand(3000 + i);
@@ -286,33 +370,43 @@ window.APP = window.APP || {};
        若用 rnd() 取组织会让全部项目落到同一家单位，权限演示与下钻会失真 */
     const org = D.orgs[(i * 8 + 3) % D.orgs.length];
     const subs = D.subOrgsByParent[org.name] || [];
-    const area = pick(rnd, AREAS);
+    /* 区域 / 城市优先按名称中的地域线索取值（如「济南遥墙机场」必须落在济南），
+       没有线索的项目再按索引均匀分布：LCG 连续种子的首个输出几乎不变，
+       若用 rnd() 取区域会让 45 个项目全落到华南，地图热力为空、区域筛选失真。
+       仍保留一次随机抽取，保持后续金额 / 类型等字段的既有序列不变。 */
+    pick(rnd, AREAS);
+    const hintCity = cityHintOf(nm);
+    const area = hintCity
+      ? (PROVINCE_AREA[D.CITY_PROVINCE[hintCity]] || AREAS[i % AREAS.length])
+      : AREAS[i % AREAS.length];
+    const areaCities = CITY_BY_AREA[area] || [];
+    const city = hintCity || (areaCities.length
+      ? areaCities[Math.floor(i / AREAS.length) % areaCities.length] : '');
+    /* 在原来的 city 抽取位置消费一次随机数，保持后续金额 / 状态等序列不变 */
+    const cityPick = function () {
+      if (areaCities.length) pick(rnd, areaCities);
+      return city;
+    };
     const amt = between(rnd, 860, 18600, 1);
+    /* 业态 / 状态按稳定索引分布，避免首个随机数让项目业态只剩 3 类、状态几乎全是在建。
+       仍保留原位置的随机抽取，维持金额 / 承包模式等后续字段序列。 */
+    const format = FORMATS[(i * 3 + 1) % FORMATS.length];
+    const status = i % 13 === 0 ? '竣工' : (i % 19 === 0 ? '停工' : '在建');
+    const formatPick = function () { pick(rnd, FORMATS); return format; };
+    const statusPick = function () { rnd(); return status; };
     return {
       code: 'XM' + String(20260000 + i * 137), name: nm,
       org: org.name, orgCode: org.code,
       subOrg: subs.length ? pick(rnd, subs).name : '',
-      type: pick(rnd, TYPES), format: pick(rnd, FORMATS),
-      status: rnd() > 0.18 ? '在建' : pick(rnd, STATUS),
-      mode: pick(rnd, MODES), area: area, city: pick(rnd, CITY_BY_AREA[area]),
+      type: pick(rnd, TYPES), format: formatPick(),
+      status: statusPick(),
+      mode: pick(rnd, MODES), area: area, city: cityPick(),
       amount: amt, purchase: +(amt * between(rnd, 0.32, 0.68)).toFixed(1),
       doneRatio: between(rnd, 12, 100, 1)
     };
   });
   D.projectsByOrg = {};
   D.projects.forEach(function (p) { (D.projectsByOrg[p.org] = D.projectsByOrg[p.org] || []).push(p); });
-
-  /* 城市 → 省级简称（项目驾驶舱定位图用；与 js/china-map.js 的 short 对齐） */
-  D.CITY_PROVINCE = {
-    '杭州市': '浙江', '宁波市': '浙江', '温州市': '浙江', '南京市': '江苏', '苏州市': '江苏',
-    '济南市': '山东', '青岛市': '山东', '合肥市': '安徽', '上海市': '上海',
-    '北京市': '北京', '天津市': '天津', '石家庄市': '河北', '太原市': '山西', '呼和浩特市': '内蒙古',
-    '广州市': '广东', '深圳市': '广东', '南宁市': '广西', '海口市': '海南', '厦门市': '福建',
-    '武汉市': '湖北', '长沙市': '湖南', '郑州市': '河南', '南昌市': '江西',
-    '成都市': '四川', '重庆市': '重庆', '昆明市': '云南', '贵阳市': '贵州',
-    '沈阳市': '辽宁', '大连市': '辽宁', '长春市': '吉林', '哈尔滨市': '黑龙江',
-    '西安市': '陕西', '兰州市': '甘肃', '西宁市': '青海', '银川市': '宁夏', '乌鲁木齐市': '新疆'
-  };
 
   /* ============================================================
      行政区域树：省 → 市 → 区县（区县为最小可选粒度）
@@ -339,8 +433,13 @@ window.APP = window.APP || {};
     '温州市': ['鹿城区', '龙湾区', '瓯海区', '洞头区', '瑞安市', '乐清市', '永嘉县', '平阳县'],
     '南京市': ['玄武区', '秦淮区', '建邺区', '鼓楼区', '浦口区', '栖霞区', '江宁区', '六合区'],
     '苏州市': ['姑苏区', '虎丘区', '吴中区', '相城区', '吴江区', '昆山市', '常熟市', '张家港市'],
+    '无锡市': ['梁溪区', '锡山区', '惠山区', '滨湖区', '新吴区', '江阴市', '宜兴市'],
     '济南市': ['历下区', '市中区', '槐荫区', '天桥区', '历城区', '长清区', '章丘区', '济阳区'],
     '青岛市': ['市南区', '市北区', '黄岛区', '崂山区', '李沧区', '城阳区', '即墨区', '胶州市'],
+    '淄博市': ['张店区', '淄川区', '博山区', '临淄区', '周村区', '桓台县', '高青县', '沂源县'],
+    '德州市': ['德城区', '陵城区', '乐陵市', '禹城市', '宁津县', '庆云县', '临邑县', '齐河县'],
+    '日照市': ['东港区', '岚山区', '五莲县', '莒县'],
+    '济宁市': ['任城区', '兖州区', '曲阜市', '邹城市', '微山县', '汶上县', '泗水县', '梁山县'],
     '合肥市': ['瑶海区', '庐阳区', '蜀山区', '包河区', '长丰县', '肥东县', '肥西县', '巢湖市'],
     '石家庄市': ['长安区', '桥西区', '新华区', '裕华区', '藁城区', '鹿泉区', '栾城区', '正定县'],
     '太原市': ['小店区', '迎泽区', '杏花岭区', '尖草坪区', '万柏林区', '晋源区', '清徐县', '古交市'],
@@ -349,12 +448,17 @@ window.APP = window.APP || {};
     '深圳市': ['罗湖区', '福田区', '南山区', '宝安区', '龙岗区', '盐田区', '龙华区', '坪山区'],
     '南宁市': ['兴宁区', '青秀区', '江南区', '西乡塘区', '良庆区', '邕宁区', '武鸣区', '宾阳县'],
     '海口市': ['秀英区', '龙华区', '琼山区', '美兰区'],
+    '三亚市': ['海棠区', '吉阳区', '天涯区', '崖州区'],
     '厦门市': ['思明区', '海沧区', '湖里区', '集美区', '同安区', '翔安区'],
+    '福州市': ['鼓楼区', '台江区', '仓山区', '马尾区', '晋安区', '长乐区', '闽侯县', '福清市'],
+    '漳州市': ['芗城区', '龙文区', '龙海区', '长泰区', '漳浦县', '云霄县', '诏安县', '东山县'],
     '武汉市': ['江岸区', '江汉区', '硚口区', '汉阳区', '武昌区', '青山区', '洪山区', '东西湖区'],
     '长沙市': ['芙蓉区', '天心区', '岳麓区', '开福区', '雨花区', '望城区', '长沙县', '浏阳市'],
     '郑州市': ['中原区', '二七区', '管城回族区', '金水区', '上街区', '惠济区', '中牟县', '新郑市'],
+    '三门峡市': ['湖滨区', '陕州区', '义马市', '灵宝市', '渑池县', '卢氏县'],
     '南昌市': ['东湖区', '西湖区', '青云谱区', '青山湖区', '新建区', '红谷滩区', '南昌县', '进贤县'],
     '成都市': ['锦江区', '青羊区', '金牛区', '武侯区', '成华区', '龙泉驿区', '新都区', '温江区'],
+    '内江市': ['市中区', '东兴区', '威远县', '资中县', '隆昌市'],
     '昆明市': ['五华区', '盘龙区', '官渡区', '西山区', '呈贡区', '晋宁区', '安宁市', '富民县'],
     '贵阳市': ['南明区', '云岩区', '花溪区', '乌当区', '白云区', '观山湖区', '开阳县', '清镇市'],
     '沈阳市': ['和平区', '沈河区', '大东区', '皇姑区', '铁西区', '浑南区', '沈北新区', '于洪区'],
@@ -362,10 +466,12 @@ window.APP = window.APP || {};
     '长春市': ['南关区', '宽城区', '朝阳区', '二道区', '绿园区', '双阳区', '九台区', '榆树市'],
     '哈尔滨市': ['道里区', '南岗区', '道外区', '平房区', '松北区', '香坊区', '呼兰区', '尚志市'],
     '西安市': ['新城区', '碑林区', '莲湖区', '灞桥区', '未央区', '雁塔区', '长安区', '高陵区'],
+    '榆林市': ['榆阳区', '横山区', '神木市', '府谷县', '靖边县', '定边县', '绥德县', '米脂县'],
     '兰州市': ['城关区', '七里河区', '西固区', '安宁区', '红古区', '永登县', '皋兰县', '榆中县'],
     '西宁市': ['城东区', '城中区', '城西区', '城北区', '湟中区', '大通回族土族自治县', '湟源县'],
     '银川市': ['兴庆区', '西夏区', '金凤区', '永宁县', '贺兰县', '灵武市'],
-    '乌鲁木齐市': ['天山区', '沙依巴克区', '新市区', '水磨沟区', '头屯河区', '达坂城区', '米东区', '乌鲁木齐县']
+    '乌鲁木齐市': ['天山区', '沙依巴克区', '新市区', '水磨沟区', '头屯河区', '达坂城区', '米东区', '乌鲁木齐县'],
+    '哈密市': ['伊州区', '巴里坤哈萨克自治县', '伊吾县']
   };
   const REGION_PROVINCES = {};
   Object.keys(D.CITY_PROVINCE).forEach(function (city) {
@@ -395,6 +501,11 @@ window.APP = window.APP || {};
     big: ['黑色及有色金属', '非金属矿物制品', '机械设备', '电气材料', '装饰装修材料', '周转材料', '其他材料'],
     mid: ['钢材', '混凝土及制品', '木材及制品', '电缆电线', '五金制品', '化工材料'],
     small: SMALL_STEEL.concat(SMALL_CONCRETE, SMALL_OTHER),
+    /* 局驾驶舱「物资进场 / 物资小类分析」固定展示的 18 个小类。
+       放在数据字典里，避免图表模块再维护一份同名数组。 */
+    overviewSmalls: ['普通钢筋', '预应力钢筋', '圆钢', '角钢', '方钢', '扁钢',
+      '普通钢板', '花纹钢板', '镀锌钢板', '压型钢板', '不锈钢板', '钢绞线',
+      '普通混凝土', '透水混凝土', '泡沫混凝土', '水泥砂浆', '水泥', '预制构件'],
     /* 主材分析三类（F2.8：钢材 / 混凝土 / 水泥） */
     main: [
       { name: '钢材', smalls: SMALL_STEEL, unit: '吨' },
@@ -402,11 +513,19 @@ window.APP = window.APP || {};
       { name: '水泥', smalls: ['水泥', '水泥砂浆'], unit: '吨' }
     ],
     unitOf: function (sm) {
+      /* 先处理不能靠正则可靠判定的特殊物料；否则「电梯」会被「板」类规则误判成㎡，
+         「运输费」会变成面积，「铜带材」会变成个。 */
+      const special = {
+        '电梯': '台', '建筑电梯': '台',
+        '安装拆除费': '项', '彩钢板房运输费': '项',
+        '铜带材': '吨', '镀锌钢管': '米', '原木': 'm³'
+      };
+      if (special[sm]) return special[sm];
       if (SMALL_STEEL.indexOf(sm) >= 0 || sm === '水泥') return '吨';
       if (SMALL_CONCRETE.indexOf(sm) >= 0) return 'm³';
       if (/电缆|电线/.test(sm)) return '米';
-      if (/门|板|电梯|瓷片|地板|玻璃/.test(sm)) return '㎡';
-      if (/起重机|打桩机|电梯|连接器/.test(sm)) return '台';
+      if (/门|板|瓷片|地板|玻璃/.test(sm)) return '㎡';
+      if (/起重机|打桩机|连接器/.test(sm)) return '台';
       return '个';
     }
   };
@@ -428,10 +547,12 @@ window.APP = window.APP || {};
   D.supplierGrades = ['优秀', '良好', '合格', '不合格'];
   D.suppliers = SUPPLIER_NAMES.map(function (nm, i) {
     const rnd = seedRand(4000 + i);
+    /* 保留原来的 cat 随机抽取，保证 grade / credit 等后续字段序列不变 */
+    pick(rnd, D.supplierCats);
     return {
       code: 'GF' + String(10001 + i * 7), name: nm,
       creditNo: '9131' + String(10000000 + i * 137).slice(0, 8) + 'X' + (i % 10) + 'Y',
-      cat: pick(rnd, D.supplierCats), grade: pick(rnd, D.supplierGrades),
+      cat: D.supplierCats[i % D.supplierCats.length], grade: pick(rnd, D.supplierGrades),
       region: pick(rnd, ['华东', '华北', '华南', '华中', '西南', '东北', '西北']),
       credit: between(rnd, 62, 99, 1),
       supplyCount: Math.floor(between(rnd, 6, 320, 0)),
@@ -444,6 +565,11 @@ window.APP = window.APP || {};
   });
   D.supplierMap = {};
   D.suppliers.forEach(function (s) { D.supplierMap[s.name] = s; });
+  /* 物资结算明细「领料单位」候选值：从分供商资源库同步劳务分包类 / 专业分包类。
+     只读取资源模块已有分类，不在报表模块另造一份单位字典。 */
+  D.subcontractSuppliers = D.suppliers.filter(function (s) {
+    return s.cat === '劳务分包类' || s.cat === '专业分包类';
+  });
 
   /* ============================================================
      指标定义（附录 A）+ 合规阈值（BR-4）
@@ -524,12 +650,12 @@ window.APP = window.APP || {};
 
   /* 地图分布（项目按省计数） */
   D.provinceDist = function () {
-    const alias = { '上海市': '上海', '南京市': '江苏', '苏州市': '江苏', '杭州市': '浙江', '宁波市': '浙江',
-      '温州市': '浙江', '济南市': '山东', '青岛市': '山东', '合肥市': '安徽', '北京市': '北京', '天津市': '天津' };
     const m = {};
     D.projects.forEach(function (p) {
-      const prov = alias[p.city] || p.city.replace(/市$/, '');
-      m[prov] = (m[prov] || 0) + 1;
+      /* 项目上的 city 是地级市名，地图的 province.short 是省级简称；
+         必须走完整的 CITY_PROVINCE 映射，否则「广州市」「厦门市」永远不会命中「广东」「福建」。 */
+      const prov = D.CITY_PROVINCE[p.city] || String(p.city || '').replace(/市$/, '');
+      if (prov) m[prov] = (m[prov] || 0) + 1;
     });
     return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; });
   };
@@ -548,7 +674,13 @@ window.APP = window.APP || {};
   const CONTRACT_NAME_SEED = ['塔吊租赁（二标段）', '钢筋采购', '商品混凝土采购', '模板及方木采购',
     '电线电缆采购', '幕墙工程专业分包', '消防工程', '临建精装修工程', '机电安装工程', '土方开挖工程',
     '桩基工程', '钢结构加工制作', '市政道路工程', '园区景观绿化', '智能化系统工程', '二次结构及粗装修'];
-  D.genContractRows = function (n, filter, project) {
+  D.genContractRows = function (n, filter, project, year) {
+    const y = year || 2026;
+    /* 单号年份随数据年份回退：2026 行保持原编号，2025 历史行改用上一年前缀，
+       跨年区间合并时不会出现两套完全相同的合同编号 */
+    const codeBase = 20250000 - (2026 - y) * 10000;
+    const treasuryBase = 202600000 - (2026 - y) * 100000;
+    const sourceBase = 20260000 - (2026 - y) * 10000;
     return genRows(n || 60, function (i, rnd) {
       /* project：项目驾驶舱传入当前项目，所有合同行都落在该项目上；
          不传时保持原行为（报表页跨项目样本） */
@@ -565,14 +697,14 @@ window.APP = window.APP || {};
       const paid = round(shouldPay * between(rnd, 0.12, 1));
       return {
         name: pick(rnd, CONTRACT_NAME_SEED) + '合同',
-        code: 'HT-' + (20250000 + i * 13),
+        code: 'HT-' + (codeBase + i * 13),
         suppCode: rnd() > 0.7 ? 'BC-' + (1000 + i) : '—',
-        treasuryCode: 'SK' + (202600000 + i * 31),
+        treasuryCode: 'SK' + (treasuryBase + i * 31),
         status: rnd() > 0.12 ? '已生效' : pick(rnd, ['草稿', '审批中', '已终止']),
         type: pick(rnd, D.DICT.contractRowTypes),
         category: pick(rnd, D.DICT.contractCategories),
         source: pick(rnd, ['招标', '询比价', '单一来源', '框架协议']),
-        sourceCode: 'ZB-' + (20260000 + i * 29),
+        sourceCode: 'ZB-' + (sourceBase + i * 29),
         tpl: pick(rnd, ['物资采购标准模板A', '分包合同标准模板', '设备采购模板B', '租赁合同模板']),
         owner: (p.subOrg || p.org) + '项目部',
         priceType: pick(rnd, ['固定价', '浮动价', '暂估价']),
@@ -584,9 +716,9 @@ window.APP = window.APP || {};
         pType: p.type, pStatus: p.status,
         area: p.area, addr: p.city + '·' + p.name.slice(0, 10),
         dept: pick(rnd, ['物资管理部', '采购管理部', '商务管理部', '工程管理部']),
-        signDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        createDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        reconDate: '2026-0' + (2 + Math.floor(rnd() * 8)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
+        signDate: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
+        createDate: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
+        reconDate: y + '-0' + (2 + Math.floor(rnd() * 8)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
         settleCycle: pick(rnd, ['月结30天', '月结60天', '季度结算', '节点结算']),
         trade: pick(rnd, ['FOB', 'CIF', 'EXW', '—']),
         transport: pick(rnd, ['供方送货', '需方自提', '第三方物流']),
@@ -624,7 +756,12 @@ window.APP = window.APP || {};
   };
 
   /* --- 物资结算明细（附录 D） --- */
-  D.genSettleRows = function (n, filter) {
+  D.genSettleRows = function (n, filter, year) {
+    const y = year || 2026;
+    /* 与合同行保持一致：2026 保持原编号，2025 历史行整体回退一年 */
+    const codeBase = 20250000 - (2026 - y) * 10000;
+    const docBase = 202600000 - (2026 - y) * 100000;
+    const orderBase = 20260000 - (2026 - y) * 10000;
     return genRows(n || 60, function (i, rnd) {
       const p = pick(rnd, D.projects);
       const sm = pick(rnd, D.material.small);
@@ -637,26 +774,33 @@ window.APP = window.APP || {};
       const ordered = round(contractAmt * between(rnd, 0.2, 0.95));
       const settled = round(ordered * between(rnd, 0.2, 0.95) + amt);
       return {
-        settleCode: 'JS' + (202600000 + i * 17),
+        settleCode: 'JS' + (docBase + i * 17),
         org2: p.org, org3: p.subOrg, project: p.name, supplier: pick(rnd, D.suppliers).name,
+        /* 领料单位：与资源管理同步的劳务 / 专业分包分供商，按行序稳定轮转，不额外消耗 RNG */
+        pickUnit: D.subcontractSuppliers.length
+          ? D.subcontractSuppliers[i % D.subcontractSuppliers.length].name : '—',
         /* 报表筛选用的项目字段：此前查询条件里有 org / 项目属性 / 日期，
            行上却没有对应字段，applyConds 会把条件当作「不参与过滤」放行 */
         org: p.org + '|' + (p.subOrg || ''),
         pType: p.type, pFormat: p.format, pStatus: p.status, pMode: p.mode,
         area: p.area + '|' + p.city,
-        finishDate: '2026-' + String(1 + i % 9).padStart(2, '0') + '-' +
+        finishDate: y + '-' + String(1 + i % 9).padStart(2, '0') + '-' +
           String(1 + (i * 3) % 27).padStart(2, '0'),
-        signDate: '2025-' + String(1 + i % 9).padStart(2, '0') + '-' +
+        signDate: (y - 1) + '-' + String(1 + i % 9).padStart(2, '0') + '-' +
           String(1 + (i * 5) % 27).padStart(2, '0'),
         settleType: pick(rnd, ['月度结算', '总结算', '临时结算', '退料结算']),
         settleStatus: pick(rnd, ['待提交', '审批中', '已生效', '已作废']),
-        settleMonth: pick(rnd, D.months12), settleCycle: pick(rnd, ['月结30天', '月结60天', '季度结算']),
+        settleMonth: (function () {
+          const m = pick(rnd, D.months12);
+          return y === 2025 ? '2025-' + m.slice(5) : m;
+        })(),
+        settleCycle: pick(rnd, ['月结30天', '月结60天', '季度结算']),
         detailType: pick(rnd, ['正常结算', '退货结算', '领料结算', '调拨结算']),
-        docCode: 'DJ' + (20260000 + i * 23),
-        acceptCode: 'YS' + (20260000 + i * 7), deliverCode: 'FH' + (20260000 + i * 11),
-        date: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        contractCode: 'HT-' + (20250000 + i * 13), orderCode: 'DD' + (20260000 + i * 19),
-        receiveCode: 'SL' + (20260000 + i * 13), pickCode: 'LL' + (20260000 + i * 15),
+        docCode: 'DJ' + (orderBase + i * 23),
+        acceptCode: 'YS' + (orderBase + i * 7), deliverCode: 'FH' + (orderBase + i * 11),
+        date: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
+        contractCode: 'HT-' + (codeBase + i * 13), orderCode: 'DD' + (orderBase + i * 19),
+        receiveCode: 'SL' + (orderBase + i * 13), pickCode: 'LL' + (orderBase + i * 15),
         matBig: D.material.big[Math.floor(rnd() * D.material.big.length)],
         matMid: D.material.mid[Math.floor(rnd() * D.material.mid.length)],
         matSmall: sm, matCode: 'WL' + (100000 + Math.floor(rnd() * 899999)),
@@ -677,7 +821,8 @@ window.APP = window.APP || {};
   };
 
   /* --- 资产明细（附录 E） --- */
-  D.genAssetRows = function (n, filter) {
+  D.genAssetRows = function (n, filter, year) {
+    const y = year || 2026;
     return genRows(n || 40, function (i, rnd) {
       const p = pick(rnd, D.projects);
       const ac = D.ASSET_CATEGORIES[i % D.ASSET_CATEGORIES.length];
@@ -693,16 +838,16 @@ window.APP = window.APP || {};
         D.DICT.assetSourceTypes[0], D.DICT.assetSourceTypes[1]]);
       const transferType = sourceType === '调拨' ? pick(rnd, D.DICT.assetTransferDirections) : '—';
       const transferDate = sourceType === '调拨'
-        ? '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0')
+        ? y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0')
         : '—';
-      const acceptPrefix = attr === '固定' ? 'GZYS-2026-' : 'FGZYS-2026-';
+      const acceptPrefix = attr === '固定' ? 'GZYS-' + y + '-' : 'FGZYS-' + y + '-';
       const qu = assetQty(i, sub);
       return {
         org2: p.org, org3: p.subOrg, implOrg: p.org, project: p.name,
-        /* 资产编码规则：PC-YYYYMMDD-########（中段日期，后段 8 位流水） */
-        assetCode: 'PC-2025' + String(1 + i % 9).padStart(2, '0') + String(1 + (i * 7) % 28).padStart(2, '0') +
+        /* 资产编码规则：PC-YYYYMMDD-########（中段日期，后段 8 位流水）；编码年份 = 购置年 */
+        assetCode: 'PC-' + (y - 1) + String(1 + i % 9).padStart(2, '0') + String(1 + (i * 7) % 28).padStart(2, '0') +
           '-' + String(235573 + i * 37).padStart(8, '0'),
-        batchCode: 'PC' + (202600 + i * 7),
+        batchCode: 'PC' + ((y === 2025 ? 202500 : 202600) + i * 7),
         origCode: rnd() > 0.6 ? 'ZC' + (202500000 + i * 41) : '—',
         category: pick(rnd, D.DICT.assetLedgerCategories),
         subCategory: pick(rnd, ['临建设施', '办公设备', '生活设施', '施工机械', '测量仪器']),
@@ -720,21 +865,21 @@ window.APP = window.APP || {};
         depAmt: between(rnd, 30, 960, 1), disposeAmt: between(rnd, 6, 320, 1),
         assetCount: total, usingCount: using, idleCount: idle, repairCount: repair, scrapCount: scrap,
         acceptStatus: pick(rnd, D.DICT.assetAcceptStatuses),
-        /* 验收单编号：固定资产 GZYS-2026-#######，非固定资产 FGZYS-2026-####### */
+        /* 验收单编号：固定资产 GZYS-YYYY-#######，非固定资产 FGZYS-YYYY-####### */
         acceptCode: acceptPrefix + String(676 + i * 31).padStart(7, '0'),
-        acceptDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
+        acceptDate: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
         invStatus: pick(rnd, D.DICT.assetInvStatuses),
         /* 资产盘点：同一资产可多次盘点，方案编号 1~4 个；ZCPD-YYYYMMDD-########。
            多值在报表里按「物料小类」样式展示（最多 3 项 + 省略号气泡） */
         invPlanCode: Array.from({ length: 1 + i % 4 }, function (_, k) {
-          return 'ZCPD-2026' +
+          return 'ZCPD-' + y +
             String(1 + (i * 3 + k * 2) % 9).padStart(2, '0') +
             String(1 + (i * 7 + k * 5) % 28).padStart(2, '0') +
             '-' + String(3300 + i * 170 + k * 13).padStart(8, '0');
         }),
-        invDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        /* 调拨单：仅来源类型为「调拨」时有值；编号 ZCDB-2026-####### */
-        transferCode: sourceType === '调拨' ? 'ZCDB-2026-' + String(8747 + i * 13).padStart(7, '0') : '—',
+        invDate: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
+        /* 调拨单：仅来源类型为「调拨」时有值；编号 ZCDB-YYYY-####### */
+        transferCode: sourceType === '调拨' ? 'ZCDB-' + y + '-' + String(8747 + i * 13).padStart(7, '0') : '—',
         transferType: transferType,
         transferDate: transferDate,
         /* 报表筛选用的行字段：实施单位（二级|三级）、项目属性、统计日期。
@@ -742,7 +887,7 @@ window.APP = window.APP || {};
         org: p.org + '|' + (p.subOrg || ''),
         pType: p.type, pFormat: p.format, pStatus: p.status, pMode: p.mode,
         pArea: p.area + '|' + p.city,
-        date: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 15)).padStart(2, '0'),
+        date: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 15)).padStart(2, '0'),
         /* 资产台账筛选用的状态字段（原先只有是否验收/盘点/调拨，没有「资产状态」「是否处置」） */
         assetStatus: pick(rnd, [D.DICT.assetStatuses[0], D.DICT.assetStatuses[0], D.DICT.assetStatuses[0],
           D.DICT.assetStatuses[1], D.DICT.assetStatuses[1], D.DICT.assetStatuses[3], D.DICT.assetStatuses[2]]),
@@ -751,11 +896,13 @@ window.APP = window.APP || {};
         assetCat: ac.name,
         assetSubCat: sub
       };
-    }).filter(function (r) { return filter ? filter(r) : true; });
+    }, year === 2025 ? 7201 : 0).filter(function (r) { return filter ? filter(r) : true; });
   };
 
   /* --- 分供商资源明细 / 合作分析（附录 F） --- */
-  D.genSupplierRows = function (n, filter) {
+  D.genSupplierRows = function (n, filter, year) {
+    const y = year || 2026;
+    /* 2025 年样例用独立种子：避免与 2026 行完全同值，历史快照才有区分度 */
     return genRows(n || 60, function (i, rnd) {
       const p = pick(rnd, D.projects);
       const s = pick(rnd, D.suppliers);
@@ -767,8 +914,8 @@ window.APP = window.APP || {};
       const execCount = contractCount - frameCount;
       return {
         org2: p.org, org3: p.subOrg, project: p.name,
-        /* 日期落在默认统计期 2026-01-01 ~ 2026-09-15 内，供资源报表时间筛选 */
-        date: '2026-' + String(1 + (i * 3) % 8).padStart(2, '0') + '-' +
+        /* 日期落在对应统计期内（2026 默认 / 2025 历史样例），供资源报表时间筛选 */
+        date: y + '-' + String(1 + (i * 3) % 8).padStart(2, '0') + '-' +
           String(1 + (i * 7) % 27).padStart(2, '0'),
         name: s.name, code: s.code,
         /* 分类按行序轮转：D.suppliers 的 cat 是 seedRand 首个输出，连续种子几乎同值，
@@ -791,7 +938,7 @@ window.APP = window.APP || {};
         claimCount: Math.floor(between(rnd, 0, 5, 0)),
         badReturnCount: Math.floor(between(rnd, 0, 4, 0))
       };
-    }).filter(function (r) { return filter ? filter(r) : true; }).map(function (r) {
+    }, year === 2025 ? 6201 : 0).filter(function (r) { return filter ? filter(r) : true; }).map(function (r) {
       /* 资源履约质量表用：支付金额 / 履约率 / 评价得分（原先列定义有这三列，行上没有字段） */
       r.payAmt = round(r.perfAmt * (0.78 + (r.winCount % 5) * 0.04), 1);
       r.perfRate = r.contractAmt ? D.round(Math.min(100, r.perfAmt / r.contractAmt * 100), 2) : 0;
@@ -800,24 +947,27 @@ window.APP = window.APP || {};
   };
 
   /* --- 资源数据报表 · 资源数据明细（按项目汇总，列集对齐 Axure「资源数据明细」） --- */
-  D.genResourceRows = function (n) {
+  D.genResourceRows = function (n, year) {
     const list = D.projects.slice(0, n || 80);
+    const y = year || 2026;
+    /* 2025 历史样例整体略低于 2026：数量按 0.9、履约额按 0.86 缩放，避免两年数据一模一样 */
+    const hist = year === 2025 ? { cnt: 0.9, amt: 0.86 } : { cnt: 1, amt: 1 };
     return list.map(function (p, i) {
       const o = D.orgMap[p.org];
       const res = (o && o.res) || D.orgs[i % D.orgs.length].res;
       const k = 0.35 + (i * 7 % 45) / 100;         // 项目占本单位资源量的比例
-      const q = function (v) { return Math.max(0, Math.round(v * k)); };
+      const q = function (v) { return Math.max(0, Math.round(v * k * hist.cnt)); };
       /* 金额列：res.perf / perfQuality 以亿元计（与资源管理看板的履约额口径一致）→ 换算为万元 */
       const perfCnt = q(res.perfCnt);
-      const perf = round(res.perf * k * 1e4, 1);
+      const perf = round(res.perf * k * hist.amt * 1e4, 1);
       return {
         org2: p.org, org3: p.subOrg, project: p.name,
-        date: '2026-' + String(1 + (i * 3) % 8).padStart(2, '0') + '-' +
+        date: y + '-' + String(1 + (i * 3) % 8).padStart(2, '0') + '-' +
           String(1 + (i * 7) % 27).padStart(2, '0'),
         onStock: q(res.onStock), quality: q(res.quality), quit: q(res.quit),
         bad: q(res.bad), newIn: q(res.newIn), active: q(res.active),
         win: q(res.win), sign: q(res.sign), perfCnt: perfCnt, alt: q(res.alt),
-        perf: perf, perfQuality: round(res.perfQuality * k * 1e4, 1),
+        perf: perf, perfQuality: round(res.perfQuality * k * hist.amt * 1e4, 1),
         avgPerf: round(perf / (perfCnt || 1), 1)
       };
     });

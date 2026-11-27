@@ -364,6 +364,8 @@ select.dsc-field {
   overflow: hidden; text-overflow: ellipsis;
 }
 .dsc-region__chip--all { max-width: 100%; }
+/* 实施单位是单选，chip 展示完整单位名；面板沿用区域树的样式 */
+.dsc-orgtree .dsc-region__chip { max-width: 200px; }
 .dsc-region__panel {
   position: absolute; z-index: 70; top: calc(100% + 4px); left: 0; width: 380px;
   max-width: calc(100vw - 24px); padding: 8px; background: #FFF;
@@ -819,10 +821,22 @@ select.dsc-field {
 .scr-seg__item:focus-visible,
 .dsc-kpi--clickable:focus-visible,
 .ck-metriccard:focus-visible,
+.ck-bigkpi:focus-visible,
+.ck-bigkpi__last:focus-visible,
+.ck-board__link:focus-visible,
+#ckPie:focus-visible,
+[data-combo-index][role="button"]:focus-visible,
+[data-donut][role="button"]:focus-visible,
 .drill-path__crumb:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
   border-radius: 3px;
+}
+
+/* 图表热区是 SVG 透明矩形：焦点环向内收，并给整列浅蓝底，键盘聚焦时能看出当前列 */
+[data-combo-index][role="button"]:focus-visible {
+  outline-offset: -2px;
+  fill: rgba(36, 104, 242, 0.08);
 }
 
 /* 多选下拉：分组标题本身是可勾选项（两层枚举，如「6 大项 + 18 小项」） */

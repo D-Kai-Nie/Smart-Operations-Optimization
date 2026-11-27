@@ -173,10 +173,35 @@
     const box = el.closest('.ck-filter');
     const hint = box && box.querySelector('.ck-filter__hint');
     if (!hint) return;
+    /* 实施单位多选：独立 chip 行展示单位名，反馈文字只保留条件数量与其它条件 */
+    const chipHost = box.querySelector('[data-ck-chips]');
+    let labels = [];
+    box.querySelectorAll('[data-orgtree]').forEach(function (op) {
+      labels = labels.concat(D.orgTreeLabels ? D.orgTreeLabels(op) : []);
+    });
+    if (chipHost) {
+      if (labels.length) {
+        chipHost.innerHTML = labels.slice(0, 3).map(function (v) {
+          return '<span class="ck-filter__chip" title="' + esc(v) + '">' + esc(v) + '</span>';
+        }).join('') + (labels.length > 3
+          ? '<span class="ck-filter__chip">+' + (labels.length - 3) + '</span>' : '');
+        chipHost.title = labels.join('、');
+        chipHost.hidden = false;
+      } else {
+        chipHost.innerHTML = '';
+        chipHost.title = '';
+        chipHost.hidden = true;
+      }
+    }
     /* P1-1：看板是汇总口径，条件不改变结果集 —— 反馈文案不能写「已按 N 个条件查询」，
-       否则点两次就能看出筛选没生效（数据报表页是真过滤，那里会写「命中 M 条」） */
-    hint.textContent = conds.length ? '已记录 ' + conds.length + ' 个筛选条件（看板为汇总视图，明细不随条件变化）'
+       否则点两次就能看出筛选没生效（数据报表页是真过滤，那里会写「命中 M 条」）。 */
+    const detail = conds.filter(function (c) { return c.indexOf('实施单位：') !== 0; }).join('；');
+    const text = conds.length
+      ? '已记录 ' + conds.length + ' 个筛选条件' + (detail ? '：' + detail : '') +
+        '（看板为汇总视图，明细不随条件变化）'
       : '未设置筛选条件，显示全部';
+    hint.textContent = text;
+    hint.title = text;
     hint.hidden = false;
   }
 
@@ -277,10 +302,14 @@
       cols.map(function (c) { return '<td class="' + (c.type === 'text' ? 'is-center' : 'is-num') + '">' + totalCell(c) + '</td>'; }).join('') +
       '</tr>' +
       o.rows.map(function (r, i) {
+        const hideRankValue = D.scope.shouldMask ? D.scope.shouldMask(r.name) : false;
         return '<tr><td class="is-center">' + ((o.page - 1) * o.size + i + 1) + '</td>' +
           cols.map(function (c) {
+            const cell = hideRankValue && c.type !== 'text'
+              ? '<span class="u-tertiary" title="受限视角仅显示本单位数值">—</span>'
+              : val(r, c);
             return '<td class="' + (c.type === 'text' ? 'is-center' : 'is-num') + (c.danger ? ' ck-table__danger' : '') +
-              '">' + val(r, c) + '</td>';
+              '">' + cell + '</td>';
           }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>';
   }
@@ -351,11 +380,19 @@
           box.querySelectorAll('[data-ck-field]').forEach(function (f) { f.value = ''; });
           box.querySelectorAll('.ck-field--date').forEach(function (d) { d.textContent = '　~　'; });
           box.querySelectorAll('[data-region]').forEach(function (rp) { D.regionClear(rp); });
+          box.querySelectorAll('[data-orgtree]').forEach(function (op) { D.orgTreeClear(op); });
         }
         showConds(el, []);
       } },
       { sel: '[data-ck-reset]', fn: function () {
-        if (D.cockpitState) { D.cockpitState.regionIn = []; D.cockpitState.regionSmall = []; }
+        if (D.cockpitState) {
+          D.cockpitState.regionIn = [];
+          D.cockpitState.regionSmall = [];
+          D.cockpitState.orgIn = [];
+          D.cockpitState.orgBoard = [];
+          /* 三图联动标签属于查询条件；重置时一并清掉，图例显隐作为展示偏好保留 */
+          D.cockpitState.matLink = { month: '', org2: '', org3: '', org3Short: '' };
+        }
         D.toast('已重置查询条件'); D.render();
       } },
       { sel: '[data-ck-adv]', fn: function (el) {

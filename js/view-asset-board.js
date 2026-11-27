@@ -512,22 +512,15 @@
       } }
     ]);
 
-    /* 分页自管（避免走全局 __pagerCb） */
+    /* 分页自管（避免走全局 __pagerCb；统一处理页码 / 每页条数 / 跳页） */
     const pbox = root.querySelector('[data-ab-pager]');
     if (pbox) {
-      pbox.addEventListener('click', function (e) {
-        const b = e.target.closest('[data-pg]');
-        if (!b || b.disabled) return;
-        e.stopPropagation();
-        ASB.page = +b.getAttribute('data-pg');
+      D.bindPager(pbox, function (o) {
+        if (o.size) { ASB.size = o.size; ASB.page = 1; }
+        else { ASB.page = o.page || 1; }
         D.toast('已切换到第 ' + ASB.page + ' 页');
         D.render();
-      });
-      pbox.addEventListener('change', function (e) {
-        if (!e.target.matches || !e.target.matches('[data-pg-size]')) return;
-        e.stopPropagation();
-        ASB.size = +e.target.value; ASB.page = 1; D.render();
-      });
+      }, { stop: true });
     }
   }
   D.pages['asset-board'].after = function (root) {

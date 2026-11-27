@@ -175,22 +175,15 @@
       } }
     ]);
 
-    /* 两个表各自的分页（拦截冒泡，避免走全局 __pagerCb） */
+    /* 两个表各自的分页（统一处理页码 / 每页条数 / 跳页，且不冒泡到全局分页） */
     root.querySelectorAll('[data-mb-pager]').forEach(function (box) {
       const key = box.getAttribute('data-mb-pager');
-      box.addEventListener('click', function (e) {
-        const b = e.target.closest('[data-pg]');
-        if (!b || b.disabled) return;
-        e.stopPropagation();
-        MS[key] = +b.getAttribute('data-pg');
-        D.toast('已切换到第 ' + MS[key] + ' 页');
+      D.bindPager(box, function (o) {
+        if (o.size) { MS.size = o.size; MS.rankPage = 1; MS.detailPage = 1; }
+        else { MS[key] = o.page || 1; }
+        D.toast('已切换到第 ' + MS[key === 'rankPage' ? 'rankPage' : 'detailPage'] + ' 页');
         D.render();
-      });
-      box.addEventListener('change', function (e) {
-        if (!e.target.matches || !e.target.matches('[data-pg-size]')) return;
-        e.stopPropagation();
-        MS.size = +e.target.value; MS.rankPage = 1; MS.detailPage = 1; D.render();
-      });
+      }, { stop: true });
     });
 
   }

@@ -9,6 +9,14 @@ window.APP = window.APP || {};
   const PALETTE = ['#008EE0', '#13C2C2', '#F59A23', '#722ED1', '#52C41A', '#EB2F96',
     '#2F54EB', '#FA8C16', '#8DA0A0', '#8C8C8C'];
 
+  /* 每张图独立前缀：同页多张图都会生成渐变，ID 不能只用系列下标，
+     否则 url(#cgb0_0) 会解析到页面中第一张图的渐变（图表颜色串色）。 */
+  let chartSeq = 0;
+  function chartUid() {
+    chartSeq += 1;
+    return 'cv' + chartSeq;
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -59,6 +67,124 @@ window.APP = window.APP || {};
       '" preserveAspectRatio="xMidYMid meet" style="width:100%;height:' + h + 'px">';
   }
   function tip(a) { return ' data-tip="' + esc(a) + '" class="dsc-hit"'; }
+
+  /* ============================================================
+     图表公共底座（barChart / comboChart 共用）
+     只收敛重复的系列拆分、量程、渐变与左轴网格；各图自己的
+     堆叠 / 柱宽 / 折线带 / 标签规则保持独立，避免视觉变化。
+     ============================================================ */
+  function splitSeries(series) {
+    return {
+      bars: series.filter(function (s) { return s.type !== 'line'; }),
+      lines: series.filter(function (s) { return s.type === 'line'; })
+    };
+  }
+  function seriesValues(list) {
+    return list.reduce(function (a, s) {
+      return a.concat(s.data.filter(function (x) { return x != null; }));
+    }, []);
+  }
+  function seriesExtent(list) {
+    const v = seriesValues(list);
+    return v.length ? [Math.min.apply(null, v), Math.max.apply(null, v)] : [0, 1];
+  }
+  function seriesMax(list) {
+    const v = seriesValues(list);
+    return v.length ? Math.max.apply(null, v) : 1;
+  }
+  /* 渐变按「系列 / 颜色」复用，ID 带本图前缀，避免同页多图串色 */
+  function gradientCache(uid, prefix) {
+    const cache = {};
+    let defs = '';
+    return {
+      fill: function (se, key, color) {
+        if (!se.color2 || se.color2 === color) return color;
+        const k = key + '|' + color + '|' + se.color2;
+        if (!cache[k]) {
+          const gid = uid + prefix + Object.keys(cache).length;
+          cache[k] = 'url(#' + gid + ')';
+          defs += '<linearGradient id="' + gid + '" x1="0" y1="1" x2="0" y2="0">' +
+            '<stop offset="0%" stop-color="' + color + '"/><stop offset="100%" stop-color="' + se.color2 + '"/></linearGradient>';
+        }
+        return cache[k];
+      },
+      defs: function () { return defs; }
+    };
+  }
+  function drawYGrid(s, o) {
+    o.ticks.forEach(function (t) {
+      s += '<line x1="' + o.x1 + '" y1="' + o.y(t).toFixed(1) + '" x2="' + o.x2 + '" y2="' + o.y(t).toFixed(1) +
+        '" stroke="' + (o.gridColor || '#EEEEEE') + '"/>';
+      s += '<text x="' + o.labelX + '" y="' + (o.y(t) + 4).toFixed(1) +
+        '" text-anchor="end" font-size="11" fill="' + (o.labelColor || '#999') + '">' +
+        esc(fmt(t, o.digits)) + esc(o.unit || '') + '</text>';
+    });
+    return s;
+  }
+  /* 折线系列：柱状图与组合图共用；通过 o 保留两者在断点、圆点、标签上的差异 */
+  /* 分组柱几何 / 柱色 / 提示：barChart 与 comboChart 共用 */
+  function groupBarGeometry(o) {
+    const x = o.cx - o.gw / 2 + o.bw * o.si;
+    const y = o.y(o.min == null ? o.v : Math.max(o.v, o.min));
+    return {
+      x: x,
+      y: y,
+      w: o.width,
+      h: Math.max(1, o.bottom - y)
+    };
+  }
+  function barFill(se, i, si, grads, fallback) {
+    const color = (se.colors && se.colors[i]) || se.color || fallback;
+    return grads.fill(se, si, color);
+  }
+  function barTip(category, se, v, digits, unit, extra) {
+    return tip('<b>' + esc(category) + '</b><br/>' + esc(se.name) + '：' +
+      fmt(v, digits) + (unit || '') + (extra || ''));
+  }
+  function drawLineSeries(s, categories, lines, o) {
+    lines.forEach(function (se) {
+      const color = se.color || o.defaultColor;
+      const pts = [];
+      se.data.forEach(function (v, i) {
+        if (v == null) return;
+        pts.push({ i: i, x: o.x(i), y: o.y(se, v, i), v: v });
+      });
+      if (!pts.length) return;
+      const poly = function (list) {
+        return '<polyline points="' + list.map(function (p) {
+          return p.x.toFixed(1) + ',' + p.y.toFixed(1);
+        }).join(' ') + '" fill="none" stroke="' + color + '" stroke-width="' + o.lineWidth + '"/>';
+      };
+      if (o.breakOnNull) {
+        let run = [];
+        const flush = function () { if (run.length > 1) s += poly(run); run = []; };
+        pts.forEach(function (p) {
+          if (run.length && p.i !== run[run.length - 1].i + 1) flush();
+          run.push(p);
+        });
+        flush();
+      } else {
+        s += poly(pts);
+      }
+      pts.forEach(function (p) {
+        const unit = o.tipUnit ? o.tipUnit(se) : '';
+        const extra = o.dotAttrs ? o.dotAttrs(p.i) : '';
+        s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + o.dotR +
+          '" fill="' + (o.dotFill === 'color' ? color : o.dotFill) + '"' +
+          (o.dotStroke ? ' stroke="' + color + '" stroke-width="' + o.dotStroke + '"' : '') + extra +
+          tip('<b>' + esc(categories[p.i]) + '</b><br/>' + esc(se.name) + '：' +
+            fmt(p.v, 2) + unit + (o.tipExtra || '')) + '/>';
+        if (o.labels && p.i % (o.labelEvery || 1) === 0) {
+          const lbl = fmt(p.v, o.labelDigits(p.v)) + (o.labelUnit || '');
+          s += '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + (o.labelOffset == null ? 15 : o.labelOffset)).toFixed(1) +
+            '" text-anchor="middle" font-size="' + (o.labelSize || 10) + '" fill="' + (o.labelColor || color) + '"' +
+            (o.labelPaint ? ' paint-order="stroke" stroke="#FFF" stroke-width="3" stroke-linejoin="round"' : '') +
+            '>' + esc(lbl) + '</text>';
+        }
+      });
+    });
+    return s;
+  }
 
   /* 统一悬停提示 */
   D.bindChartTips = function (root) {
@@ -180,16 +306,12 @@ window.APP = window.APP || {};
       const hasSub = !!(opt.categorySubLabels && opt.categorySubLabels.length);
       const pad = { t: opt.padT || 22, r: opt.padR || 48, b: opt.padB || (rotate ? 92 : hasSub ? 54 : 38), l: opt.padL || 56 };
       const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
-      const bars = data.series.filter(function (s) { return s.type !== 'line'; });
-      const lines = data.series.filter(function (s) { return s.type === 'line'; });
+      const split = splitSeries(data.series);
+      const bars = split.bars, lines = split.lines;
       /* se.axis==='right'：该柱用右轴刻度（双轴分组柱，如「金额(万元) + 数量(家)」） */
       const barsL = bars.filter(function (s) { return s.axis !== 'right'; });
       const barsR = bars.filter(function (s) { return s.axis === 'right'; });
       const stack = bars.some(function (s) { return s.stack; });
-      function ext(list) {
-        const v = list.reduce(function (a, s) { return a.concat(s.data); }, []);
-        return v.length ? [Math.min.apply(null, v), Math.max.apply(null, v)] : [0, 1];
-      }
       /* 柱状图基线从 0 起：若按 min..max 取刻度，柱子会被截断，差异被视觉放大 */
       /* 堆叠柱的量程必须按「每类各系列之和」取：按单系列最大值取量程时，
          堆叠总和（如 100% 堆叠）会冲出量程顶部被画到画布之外 */
@@ -200,7 +322,7 @@ window.APP = window.APP || {};
         });
         return [0, hi || 1];
       };
-      const exL = stack ? stackExt() : ext(barsL), exR = ext(lines.concat(barsR));
+      const exL = stack ? stackExt() : seriesExtent(barsL), exR = seriesExtent(lines.concat(barsR));
       /* yMax：压缩左轴，把柱子往下压；y2Max：收紧右轴，把折线往上飘，
          两者共同保证折线在柱顶上方留出距离 */
       const tL = axisTicks.call(null, 0, opt.yMax != null ? opt.yMax : Math.max(0, exL[1]), 5);
@@ -216,10 +338,13 @@ window.APP = window.APP || {};
       const gw = (stack ? Math.min(band * 0.5, 46) : Math.min(band * 0.62, 46 * bars.length)) * barScale;
       const bw = bars.length ? gw / bars.length : 0;
       const showLine = opt.lineLabels == null ? !!opt.dataLabels : opt.lineLabels;
+      /* 渐变按「系列 + 颜色」复用，不再为每根柱子重复输出一份 defs */
+      const uid = chartUid();
+      const grads = gradientCache(uid, 'b');
       let s = svgOpen(w, h);
-      tL.forEach(function (t) {
-        s += '<line x1="' + pad.l + '" y1="' + YL(t).toFixed(1) + '" x2="' + (w - pad.r) + '" y2="' + YL(t).toFixed(1) + '" stroke="#EEEEEE"/>';
-        s += '<text x="' + (pad.l - 8) + '" y="' + (YL(t) + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="#999">' + esc(fmt(t, opt.yDigits == null ? 0 : opt.yDigits)) + esc(opt.yUnit || '') + '</text>';
+      s = drawYGrid(s, {
+        ticks: tL, y: YL, x1: pad.l, x2: w - pad.r, labelX: pad.l - 8,
+        digits: opt.yDigits == null ? 0 : opt.yDigits, unit: opt.yUnit, gridColor: '#EEEEEE'
       });
       if (tR) {
         tR.forEach(function (t) {
@@ -244,22 +369,17 @@ window.APP = window.APP || {};
             y = Math.min(y0, y1);
             hgt = Math.abs(y0 - y1);
           } else {
-            x = cx - gw / 2 + bw * si;
-            y = (right ? YR : YL)(Math.max(v, right ? rmin : lmin));
-            bwid = Math.max(1, bw - 3);
-            hgt = pad.t + ih - y;
+            const g = groupBarGeometry({
+              cx: cx, gw: gw, bw: bw, si: si, v: v, min: right ? rmin : lmin,
+              y: right ? YR : YL, width: Math.max(1, bw - 3), bottom: pad.t + ih
+            });
+            x = g.x; y = g.y; bwid = g.w; hgt = g.h;
           }
-          let fill = (se.colors && se.colors[i]) || se.color || PALETTE[si % PALETTE.length];
-          if (se.color2) {
-            const gid = 'bg' + i + '_' + si;
-            s += '<defs><linearGradient id="' + gid + '" x1="0" y1="1" x2="0" y2="0">' +
-              '<stop offset="0%" stop-color="' + fill + '"/><stop offset="100%" stop-color="' + se.color2 + '"/></linearGradient></defs>';
-            fill = 'url(#' + gid + ')';
-          }
+          const fill = barFill(se, i, si, grads, PALETTE[si % PALETTE.length]);
           const barAttr = opt.onBarClick ? ' data-bar-i="' + i + '"' : '';
           s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bwid.toFixed(1) +
             '" height="' + Math.max(1, hgt).toFixed(1) + '" rx="2" fill="' + fill + '" opacity="' + (opt.barOpacity || 0.88) + '"' +
-            barAttr + tip('<b>' + esc(c) + '</b><br/>' + esc(se.name) + '：' + fmt(v, opt.yDigits) + (se.unit != null ? se.unit : (opt.unit || ''))) + '/>';
+            barAttr + barTip(c, se, v, opt.yDigits, se.unit != null ? se.unit : (opt.unit || '')) + '/>';
           if (opt.dataLabels && !stack) {
             const unitTxt = opt.dataLabelUnit === false ? ''
               : (se.unit != null ? se.unit : (opt.unit || ''));
@@ -295,40 +415,21 @@ window.APP = window.APP || {};
           }
         }
       });
-      lines.forEach(function (se) {
-        const color = se.color || '#F59A23';
+      s = drawLineSeries(s, data.categories, lines, {
         /* 折线允许 null（如使用率首档没有上一级，不算转化率）：断开而不是落到 0 */
-        const pts = [];
-        se.data.forEach(function (v, i) {
-          if (v != null) pts.push({ i: i, x: pad.l + band * i + band / 2, y: YR(v), v: v });
-        });
-        let run = [];
-        const flush = function () {
-          if (run.length > 1) {
-            s += '<polyline points="' + run.map(function (p) {
-              return p.x.toFixed(1) + ',' + p.y.toFixed(1);
-            }).join(' ') + '" fill="none" stroke="' + color + '" stroke-width="2"/>';
-          }
-          run = [];
-        };
-        pts.forEach(function (p) {
-          if (run.length && p.i !== run[run.length - 1].i + 1) flush();
-          run.push(p);
-        });
-        flush();
-        pts.forEach(function (p) {
-          s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.5" fill="#fff" stroke="' + color + '" stroke-width="2"' +
-            tip('<b>' + esc(data.categories[p.i]) + '</b><br/>' + esc(se.name) + '：' + fmt(p.v, 2) +
-              (se.unit != null ? esc(se.unit) : esc(opt.y2Unit || ''))) + '/>';
-          if (showLine && p.i % (opt.lineLabelEvery || 1) === 0) {
-            const lbl = fmt(p.v, opt.lineLabelDigits == null ? 1 : opt.lineLabelDigits) +
-              (opt.lineLabelUnit == null ? '' : opt.lineLabelUnit);
-            s += '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + (opt.lineLabelOffset == null ? 15 : opt.lineLabelOffset)).toFixed(1) +
-              '" text-anchor="middle" font-size="' + (opt.lineLabelSize || 10) + '" fill="' + (opt.lineLabelColor || color) +
-              '" paint-order="stroke" stroke="#FFF" stroke-width="3" stroke-linejoin="round">' + esc(lbl) + '</text>';
-          }
-        });
+        x: function (i) { return pad.l + band * i + band / 2; },
+        y: function (se, v) { return YR(v); },
+        defaultColor: '#F59A23', lineWidth: 2, breakOnNull: true,
+        dotR: 3.5, dotFill: '#fff', dotStroke: 2,
+        tipUnit: function (se) { return se.unit != null ? se.unit : (opt.y2Unit || ''); },
+        labels: showLine,
+        labelDigits: function () { return opt.lineLabelDigits == null ? 1 : opt.lineLabelDigits; },
+        labelUnit: opt.lineLabelUnit == null ? '' : opt.lineLabelUnit,
+        labelEvery: opt.lineLabelEvery, labelOffset: opt.lineLabelOffset,
+        labelSize: opt.lineLabelSize, labelColor: opt.lineLabelColor, labelPaint: true
       });
+      const gd = grads.defs();
+      if (gd) s = s.replace('>', '><defs>' + gd + '</defs>');
       s += '</svg>';
       render(el, s);
       if (opt.onBarClick) {
@@ -395,18 +496,24 @@ window.APP = window.APP || {};
     autoRedraw(el, function () {
       const w = Math.max(220, el.clientWidth || 320);
       const h = opt.height || 220;
-      const cx = opt.center === 'right' ? w * 0.72 : w / 2, cy = h / 2;
+      const legend = !!opt.legend;
+      const cx = opt.center === 'right' ? w * 0.72 : (legend ? w * 0.34 : w / 2), cy = h / 2;
       const R = Math.min(cx - 10, h / 2 - 10);
       const r = R * (opt.hole || 0.62);
       const total = rows.reduce(function (a, x) { return a + x.value; }, 0) || 1;
       let a0 = -Math.PI / 2;
       let s = svgOpen(w, h);
+      const donutHit = function (row) {
+        if (!opt.clickable) return '';
+        return ' data-donut="' + esc(row.key || row.name) + '" tabindex="0" role="button" ' +
+          'aria-label="' + esc(row.name + ' ' + fmt(row.value, opt.digits) + (opt.unit || '') +
+            '，点击查看明细') + '" style="cursor:pointer"';
+      };
       rows.forEach(function (row, i) {
         const sweep = row.value / total * Math.PI * 2;
         const a1 = a0 + sweep;
         const color = row.color || PALETTE[i % PALETTE.length];
-        const attrs = ' fill="' + color + '" opacity="0.9"' +
-          (opt.clickable ? ' data-donut="' + esc(row.key || row.name) + '" style="cursor:pointer"' : '') +
+        const attrs = ' fill="' + color + '" opacity="0.9"' + donutHit(row) +
           tip('<b>' + esc(row.name) + '</b><br/>' + fmt(row.value, opt.digits) + (opt.unit || '') +
             '（' + (row.value / total * 100).toFixed(1) + '%）');
         /* 值为 0 的扇区不画（起止点重合会画出零面积路径） */
@@ -414,8 +521,7 @@ window.APP = window.APP || {};
           if (sweep >= Math.PI * 2 - 0.0001) {
             /* 单段占满整圆：SVG 的 A 命令在起止点重合时不绘制，必须用圆环描边 */
             s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + r) / 2).toFixed(1) + '" fill="none" stroke="' +
-              color + '" stroke-width="' + (R - r).toFixed(1) + '" opacity="0.9"' +
-              (opt.clickable ? ' data-donut="' + esc(row.key || row.name) + '" style="cursor:pointer"' : '') +
+              color + '" stroke-width="' + (R - r).toFixed(1) + '" opacity="0.9"' + donutHit(row) +
               tip('<b>' + esc(row.name) + '</b><br/>' + fmt(row.value, opt.digits) + (opt.unit || '') + '（100.0%）') + '/>';
           } else {
             const large = sweep > Math.PI ? 1 : 0;
@@ -433,6 +539,19 @@ window.APP = window.APP || {};
       if (opt.centerText) {
         s += '<text x="' + cx + '" y="' + (cy - 3) + '" text-anchor="middle" font-size="12" fill="#999">' + esc(opt.centerText) + '</text>';
         s += '<text x="' + cx + '" y="' + (cy + 19) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333">' + esc(opt.centerValue || '') + '</text>';
+      }
+      if (legend && rows.length) {
+        /* 横向空间足够时在环图右侧画图例，不改变容器高度 */
+        const lx = Math.min(w - 8, cx + R + 26);
+        const lh = 20;
+        const top = Math.max(10, (h - rows.length * lh) / 2 + 10);
+        rows.forEach(function (row, i) {
+          const color = row.color || PALETTE[i % PALETTE.length];
+          const y = top + i * lh;
+          s += '<rect x="' + lx + '" y="' + (y - 8) + '" width="10" height="10" rx="2" fill="' + color + '"/>' +
+            '<text x="' + (lx + 16) + '" y="' + (y + 1) + '" font-size="11" fill="#666">' +
+            esc(row.name) + '</text>';
+        });
       }
       s += '</svg>';
       render(el, s);
@@ -579,6 +698,23 @@ window.APP = window.APP || {};
       const P = function (a, rr) { return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
       let a0 = -Math.PI / 2;
       let s = svgOpen(w, h);
+      const positive = rows.filter(function (r) { return (r.value || 0) > 0; });
+      /* 只有一个有效扇区时，A 命令起止点重合不会绘制；饼图 / 环图直接用整圆 */
+      if (positive.length === 1) {
+        const only = positive[0];
+        const color = only.color || D.C.series[0];
+        const tipTxt = tip('<b>' + esc(only.name) + '</b><br/>' + fmt(only.value, opt.digits) +
+          (opt.unit || '') + '（100.00%）');
+        if (inner) {
+          s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + inner) / 2).toFixed(1) +
+            '" fill="none" stroke="' + color + '" stroke-width="' + (R - inner).toFixed(1) + '"' + tipTxt + '/>';
+        } else {
+          s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + R.toFixed(1) + '" fill="' + color + '"' + tipTxt + '/>';
+        }
+        s += '</svg>';
+        render(el, s);
+        return;
+      }
       const labels = { left: [], right: [] };
       rows.forEach(function (r, i) {
         const frac = (r.value || 0) / total;
@@ -653,8 +789,8 @@ window.APP = window.APP || {};
       const w = Math.max(360, el.clientWidth || 900);
       const rotate = opt.rotateX || 0;
       const h = opt.height || 300;
-      const bars = data.series.filter(function (s) { return s.type !== 'line'; });
-      const lines = data.series.filter(function (s) { return s.type === 'line'; });
+      const split = splitSeries(data.series);
+      const bars = split.bars, lines = split.lines;
       const left = bars.filter(function (s) { return s.axis !== 'right'; });
       const right = bars.filter(function (s) { return s.axis === 'right'; });
       /* 右轴量程要同时看「右轴柱」和「右轴折线」：此前只看右轴柱，
@@ -662,17 +798,11 @@ window.APP = window.APP || {};
          所有 >1 的点 Y 坐标为负 → 越出 viewBox，再叠加 .dsc-chart svg{overflow:visible}
          就被原样画到整页上（斜穿页签条与区块标题） */
       const rightLines = lines.filter(function (s) { return s.axis === 'right'; });
-      function ext(list) {
-        const v = list.reduce(function (a, s) {
-          return a.concat(s.data.filter(function (x) { return x != null; }));
-        }, []);
-        return v.length ? Math.max.apply(null, v) : 1;
-      }
       /* yMax：压缩左轴，把柱子往下压；y2Max：收紧右轴，把折线往上飘，
          两者共同保证折线在柱顶上方留出距离 */
-      const tL = axisTicks(0, opt.yMax != null ? opt.yMax : ext(left.length ? left : bars), 5);
+      const tL = axisTicks(0, opt.yMax != null ? opt.yMax : seriesMax(left.length ? left : bars), 5);
       const rightPool = right.length ? right : rightLines;
-      const tR = rightPool.length ? axisTicks(0, opt.y2Max != null ? opt.y2Max : ext(rightPool), 5) : null;
+      const tR = rightPool.length ? axisTicks(0, opt.y2Max != null ? opt.y2Max : seriesMax(rightPool), 5) : null;
       /* 刻度文字的预留宽度按「实际最长的一条」算：右轴刻度从 w-pad.r+8 起画、左轴刻度在 pad.l-8 处右对齐，
          pad 小于文字宽度时文字会落到 viewBox 之外（svg{overflow:visible} 会把它画到整页上） */
       const chars = function (list, digits, unit) {
@@ -696,12 +826,23 @@ window.APP = window.APP || {};
       const bw = bars.length ? gw / bars.length : 0;
       const showLabel = opt.dataLabels !== false;
       const showLineLabel = opt.lineLabels == null ? showLabel : opt.lineLabels;
+      const clickable = !!opt.clickable;
+      const activeIndex = opt.activeIndex == null ? -1 : +opt.activeIndex;
+      /* 渐变按「系列 + 颜色」复用，ID 带本图前缀，避免同页多图串色 */
+      const uid = chartUid();
+      const grads = gradientCache(uid, 'g');
       let s = svgOpen(w, h);
-      tL.forEach(function (t) {
-        s += '<line x1="' + pad.l + '" y1="' + YL(t).toFixed(1) + '" x2="' + (w - pad.r) + '" y2="' + YL(t).toFixed(1) +
-          '" stroke="#EEF1F5"/>';
-        s += '<text x="' + (pad.l - 8) + '" y="' + (YL(t) + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="#999">' +
-          esc(fmt(t, opt.yDigits == null ? 0 : opt.yDigits)) + esc(opt.yUnit || '') + '</text>';
+      if (opt.yTitle) {
+        s += '<text x="8" y="12" text-anchor="start" font-size="11" fill="#666">' +
+          esc(opt.yTitle) + '</text>';
+      }
+      if (opt.y2Title) {
+        s += '<text x="' + (w - 8) + '" y="12" text-anchor="end" font-size="11" fill="#666">' +
+          esc(opt.y2Title) + '</text>';
+      }
+      s = drawYGrid(s, {
+        ticks: tL, y: YL, x1: pad.l, x2: w - pad.r, labelX: pad.l - 8,
+        digits: opt.yDigits == null ? 0 : opt.yDigits, unit: opt.yUnit, gridColor: '#EEF1F5'
       });
       if (tR) {
         /* 右轴刻度小数位可指定：右轴挂的是比率（如 1.32 次 / 8.31%）时固定 0 位会全被四舍五入成 0、1、2 */
@@ -711,27 +852,47 @@ window.APP = window.APP || {};
             esc(fmt(t, rDig)) + esc(opt.y2Unit || '') + '</text>';
         });
       }
+      if (clickable) {
+        /* 键盘热区：整列透明矩形作为可聚焦「按钮」，方向键在本图内切换，Enter / Space 触发下钻。
+           tabindex 采用 roving：只有第一列是 0，其余 -1，Tab 进入图表只占一个停靠点。 */
+        const ariaFor = function (c, i) {
+          const parts = [];
+          bars.concat(lines).forEach(function (se) {
+            const v = se.data[i];
+            if (v == null) return;
+            parts.push(se.name + ' ' + fmt(v, 2) + (se.unit || ''));
+          });
+          return String(c) + (parts.length ? '：' + parts.join('，') : '') + '，按 Enter 下钻';
+        };
+        data.categories.forEach(function (c, i) {
+          s += '<rect x="' + (pad.l + band * i).toFixed(1) + '" y="' + pad.t + '" width="' + band.toFixed(1) +
+            '" height="' + ih.toFixed(1) + '" fill="transparent" data-combo-index="' + i +
+            '" data-combo-nav="' + uid + '" role="button" tabindex="' + (i === 0 ? '0' : '-1') +
+            '" aria-label="' + esc(ariaFor(c, i)) + '" style="cursor:pointer"/>';
+        });
+      }
       data.categories.forEach(function (c, i) {
         const cx2 = pad.l + band * i + band / 2;
         bars.forEach(function (se, si) {
           const v = se.data[i];
           if (v == null) return;
           const Y = se.axis === 'right' ? YR : YL;
-          const x = cx2 - gw / 2 + bw * si;
-          const y = Y(v);
-          const gid = 'cgb' + i + '_' + si;
-          s += '<defs><linearGradient id="' + gid + '" x1="0" y1="1" x2="0" y2="0">' +
-            '<stop offset="0%" stop-color="' + (se.color || D.C.blue) + '"/>' +
-            '<stop offset="100%" stop-color="' + (se.color2 || se.color || D.C.blue) + '"/></linearGradient></defs>';
-          s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(3, bw - 4).toFixed(1) +
-            '" height="' + Math.max(1, pad.t + ih - y).toFixed(1) + '" rx="1.5" fill="url(#' + gid + ')"' +
-            tip('<b>' + esc(c) + '</b><br/>' + esc(se.name) + '：' + fmt(v, opt.yDigits) + esc(se.unit || '')) + '/>';
+          const g = groupBarGeometry({
+            cx: cx2, gw: gw, bw: bw, si: si, v: v, y: Y,
+            width: Math.max(3, bw - 4), bottom: pad.t + ih
+          });
+          const fill = barFill(se, i, si, grads, D.C.blue);
+          s += '<rect x="' + g.x.toFixed(1) + '" y="' + g.y.toFixed(1) + '" width="' + g.w.toFixed(1) +
+            '" height="' + Math.max(1, g.h).toFixed(1) + '" rx="1.5" fill="' + fill + '"' +
+            (activeIndex >= 0 && activeIndex !== i ? ' opacity=".32"' : '') +
+            (clickable ? ' data-combo-index="' + i + '" style="cursor:pointer"' : '') +
+            barTip(c, se, v, opt.yDigits, se.unit || '', clickable ? '<br/>点击下钻' : '') + '/>';
           if (showLabel && v > 0) {
             /* 默认对 ≥10000 的数值自动折成「万」；但若轴本身就是「万元」，
                再折一次会出现「1.89万」（= 18,900 万元）这种反直觉读数 → barLabelRaw 关掉换算 */
             const lbl = opt.barLabelRaw ? fmt(v, opt.yDigits == null ? (v >= 100 ? 0 : 2) : opt.yDigits)
               : (v >= 10000 ? fmt(v / 10000, 2) + '万' : fmt(v, v >= 100 ? 0 : 2));
-            s += '<text x="' + (x + Math.max(3, bw - 4) / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) +
+            s += '<text x="' + (g.x + g.w / 2).toFixed(1) + '" y="' + (g.y - 4).toFixed(1) +
               '" text-anchor="middle" font-size="' + (opt.barLabelSize || 10) + '" fill="#333">' +
               esc(lbl) + '</text>';
           }
@@ -745,39 +906,35 @@ window.APP = window.APP || {};
             esc(String(c)) + '</text>';
         }
       });
-      lines.forEach(function (se) {
-        const color = se.color || D.C.line;
-        const vals = se.data.filter(function (v) { return v != null; });
-        const lmin = Math.min.apply(null, vals), lmax = Math.max.apply(null, vals);
-        /* 均价线默认用独立标尺，映射到绘图区下沿窄带（对齐截图观感），
-           避免与左侧金额柱共轴时数值量级差异过大而溢出画布 */
-        const YL2 = function (v) {
-          let yy;
-          if (se.axis === 'right') yy = YR(v);
-          else {
-            const t = (v - lmin) / ((lmax - lmin) || 1);
-            yy = pad.t + ih * (0.94 - t * 0.20);
-          }
+      const lineTop = opt.lineBandTop == null ? 0.94 : opt.lineBandTop;
+      const lineBottom = opt.lineBandBottom == null ? 0.74 : opt.lineBandBottom;
+      s = drawLineSeries(s, data.categories, lines, {
+        x: function (i) { return pad.l + band * i + band / 2; },
+        y: function (se, v) {
+          if (se.axis === 'right') return YR(v);
+          /* 均价线默认用独立标尺，映射到 opt.lineBandTop~Bottom 的窄带；
+             参考图的均价线位于绘图区中上部，调用方可上移该窄带。 */
+          const vals = se.data.filter(function (x) { return x != null; });
+          const lmin = Math.min.apply(null, vals), lmax = Math.max.apply(null, vals);
+          const t = (v - lmin) / ((lmax - lmin) || 1);
+          const yy = pad.t + ih * (lineTop - t * (lineTop - lineBottom));
           /* 兜底夹取：任何折线点都不允许落到绘图区外（越界会被画到整页上） */
           return Math.max(pad.t - 1, Math.min(pad.t + ih + 1, yy));
-        };
-        const pts = se.data.map(function (v, i) {
-          return (pad.l + band * i + band / 2).toFixed(1) + ',' + YL2(v).toFixed(1);
-        }).join(' ');
-        s += '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="1.6"/>';
-        se.data.forEach(function (v, i) {
-          const x = pad.l + band * i + band / 2, y = YL2(v);
-          s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + color + '"' +
-            tip('<b>' + esc(data.categories[i]) + '</b><br/>' + esc(se.name) + '：' + fmt(v, 2)) + '/>';
-          if (showLineLabel && i % (opt.lineLabelEvery || 1) === 0) {
-            const lbl = fmt(v, opt.lineLabelDigits == null ? (v >= 100 ? 0 : 2) : opt.lineLabelDigits) +
-              esc(opt.lineLabelUnit || '');
-            s += '<text x="' + x.toFixed(1) + '" y="' + (y + (opt.lineLabelOffset == null ? 15 : opt.lineLabelOffset)).toFixed(1) +
-              '" text-anchor="middle" font-size="' + (opt.lineLabelSize || 10) + '" fill="' + (opt.lineLabelColor || color) +
-              '" paint-order="stroke" stroke="#FFF" stroke-width="3" stroke-linejoin="round">' + esc(lbl) + '</text>';
-          }
-        });
+        },
+        defaultColor: D.C.line, lineWidth: 1.6, breakOnNull: false,
+        dotR: 3, dotFill: 'color', dotStroke: 0,
+        dotAttrs: function (i) {
+          return clickable ? ' data-combo-index="' + i + '" style="cursor:pointer"' : '';
+        },
+        tipExtra: clickable ? '<br/>点击下钻' : '',
+        labels: showLineLabel,
+        labelDigits: function (v) { return opt.lineLabelDigits == null ? (v >= 100 ? 0 : 2) : opt.lineLabelDigits; },
+        labelUnit: opt.lineLabelUnit || '',
+        labelEvery: opt.lineLabelEvery, labelOffset: opt.lineLabelOffset,
+        labelSize: opt.lineLabelSize, labelColor: opt.lineLabelColor, labelPaint: true
       });
+      const gd = grads.defs();
+      if (gd) s = s.replace('>', '><defs>' + gd + '</defs>');
       s += '</svg>';
       render(el, s);
     });
@@ -833,19 +990,26 @@ window.APP = window.APP || {};
     autoRedraw(el, function () {
       const size = opt.size || 100;
       const cx = size / 2, cy = size / 2, R = size / 2 - 8, r = R - 9;
-      const a1 = -Math.PI / 2 + Math.max(0, Math.min(100, pct)) / 100 * Math.PI * 2;
+      const pctNum = Math.max(0, Math.min(100, +pct || 0));
+      const a1 = -Math.PI / 2 + pctNum / 100 * Math.PI * 2;
       const P = function (a, rr) { return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
       const p0 = P(-Math.PI / 2, R), p1 = P(a1, R), p2 = P(a1, r), p3 = P(-Math.PI / 2, r);
-      const large = pct > 50 ? 1 : 0;
+      const large = pctNum > 50 ? 1 : 0;
       const col = opt.color || D.C.areaLine;
       let s = svgOpen(size, size);
       s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + r) / 2) + '" fill="none" stroke="#E4EAF2" stroke-width="' +
         (R - r) + '"/>';
-      s += '<path d="M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + R + ' ' + R + ' 0 ' + large + ' 1 ' +
-        p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) +
-        ' A' + r + ' ' + r + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' Z" fill="' + col + '"/>';
+      if (pctNum >= 99.999) {
+        /* 100% 时 A 命令起止点重合不会绘制，必须用整圆描边 */
+        s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + col +
+          '" stroke-width="' + (R - r) + '"/>';
+      } else {
+        s += '<path d="M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + R + ' ' + R + ' 0 ' + large + ' 1 ' +
+          p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) +
+          ' A' + r + ' ' + r + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' Z" fill="' + col + '"/>';
+      }
       s += '<text x="' + cx + '" y="' + (cy + 6) + '" text-anchor="middle" font-size="15" font-weight="700" fill="' + col +
-        '">' + pct.toFixed(2) + '%</text>';
+        '">' + pctNum.toFixed(2) + '%</text>';
       s += '</svg>';
       render(el, s);
     });

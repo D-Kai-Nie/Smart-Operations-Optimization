@@ -425,24 +425,19 @@
       } }
     ]);
 
-    /* 闲废物资：两份台账各自分页（拦截冒泡，避免走全局 __pagerCb） */
+    /* 闲废物资：两份台账各自分页（统一处理页码 / 每页条数 / 跳页） */
     root.querySelectorAll('[data-mb-idle-pager]').forEach(function (box) {
       const kind = box.getAttribute('data-mb-idle-pager');
       const key = kind === 'transfer' ? 'pageT' : 'pageR';
-      box.addEventListener('click', function (e) {
-        const b = e.target.closest('[data-pg]');
-        if (!b || b.disabled) return;
-        e.stopPropagation();
-        MS.idle[key] = +b.getAttribute('data-pg');
+      D.bindPager(box, function (o) {
+        if (o.size) {
+          MS.idleSize = o.size;
+          MS.idle.pageT = 1; MS.idle.pageR = 1;
+        } else {
+          MS.idle[key] = o.page || 1;
+        }
         D.render();
-      });
-      box.addEventListener('change', function (e) {
-        if (!e.target.matches || !e.target.matches('[data-pg-size]')) return;
-        e.stopPropagation();
-        MS.idleSize = +e.target.value;
-        MS.idle.pageT = 1; MS.idle.pageR = 1;
-        D.render();
-      });
+      }, { stop: true });
     });
   }
 

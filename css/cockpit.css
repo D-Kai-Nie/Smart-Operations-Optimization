@@ -73,7 +73,18 @@ input.ck-field { display: inline-block; min-width: 190px; }
 }
 .ck-info:hover { background: var(--action-blue); }
 /* 筛选结果就地反馈 */
-.ck-filter__hint { margin-right: auto; font-size: 12px; color: #4A5568; }
+.ck-filter__chips { display: inline-flex; align-items: center; gap: 6px; max-width: 340px; overflow: hidden; }
+.ck-filter__chips[hidden] { display: none; }
+.ck-filter__chip {
+  display: inline-block; max-width: 120px; height: 22px; line-height: 22px; padding: 0 8px;
+  background: var(--color-primary-light); color: var(--color-primary);
+  border-radius: var(--radius-sm); font-size: 12px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.ck-filter__hint {
+  margin-right: auto; font-size: 12px; color: #4A5568;
+  max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .ck-grain {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
   height: 34px; padding: 0 10px; width: 62px;
@@ -122,13 +133,22 @@ input.ck-field { display: inline-block; min-width: 190px; }
 .ck-bigkpi__label { font-size: 13px; line-height: 1.35; color: #667085; }
 .ck-bigkpi__value { margin-top: 2px; font-size: 24px; font-weight: 700; line-height: 1.2; color: #1A1A1A; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ck-bigkpi__value span { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); margin-left: 4px; }
+.ck-bigkpi__last { margin-top: 2px; font-size: 11px; line-height: 1.2; color: #8C93A0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck-bigkpi__last:hover { color: var(--action-blue); text-decoration: underline; }
+.ck-bigkpi[data-amt-jump] { cursor: pointer; }
 .ck-bigkpi__yoy { margin-top: 3px; font-size: 12px; line-height: 1.2; color: #00A870; font-variant-numeric: tabular-nums; }
 .ck-amount__target { flex: 0 0 auto; padding: 9px 0 7px; }
 .ck-amount__target-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ck-amount__target-head span { font-size: 13px; color: #667085; }
 .ck-amount__target-head b { font-size: 18px; line-height: 1; color: #2468F2; font-variant-numeric: tabular-nums; }
-.ck-amount__bar { height: 10px; margin-top: 7px; overflow: hidden; border-radius: 5px; background: #EAF1F8; }
-.ck-amount__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5DB7F3 0%, #2468F2 100%); }
+.ck-amount__bar { height: 10px; margin-top: 7px; overflow: visible; border-radius: 5px; background: #EAF1F8; }
+.ck-amount__bar i {
+  display: block; height: 100%; position: relative;
+  border-radius: 5px 0 0 5px;
+  background: linear-gradient(90deg, #5DB7F3 0%, #2468F2 100%);
+  /* 进度条右端切成箭头，表示目标推进方向；不改动条宽与数值 */
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
+}
 .ck-amount__target-foot { margin-top: 5px; font-size: 12px; color: #8A94A6; }
 
 /* ---------- 图例 ---------- */
@@ -203,6 +223,8 @@ input.ck-field { display: inline-block; min-width: 190px; }
 /* ---------- 采购榜单三栏 ---------- */
 .ck-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-xl); }
 .ck-board__col { min-width: 0; }
+.ck-board__link { color: var(--action-blue); cursor: pointer; }
+.ck-board__link:hover { text-decoration: underline; }
 .ck-board__title {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 8px 12px; text-align: left; font-size: 19px; font-weight: 700; color: #1A1A1A;
@@ -389,6 +411,7 @@ input.ck-field { display: inline-block; min-width: 190px; }
   .ck-bigkpi__label { font-size: 11px; }
   .ck-bigkpi__value { font-size: 19px; }
   .ck-bigkpi__value span { font-size: 10px; margin-left: 2px; }
+  .ck-bigkpi__last { font-size: 10px; }
   .ck-bigkpi__yoy { font-size: 10.5px; }
   .ck-amount__target { padding: 8px 0 6px; }
   .ck-amount__target-head span { font-size: 12px; }
@@ -522,3 +545,73 @@ input.ck-field { display: inline-block; min-width: 190px; }
 .ck-pielegend--grid .ck-pielegend__item b { grid-column: 2; font-size: 11px; }
 /* 在库情况：区域 / 类型 / 分类三图固定同排（不随 dsc-split--3 的 1600px 媒体查询折成两列） */
 .ck-stock3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ---------- 图表下钻弹窗 ---------- */
+.ck-drill__bar {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+  margin-bottom: 12px; background: #FAFBFC;
+  border: 1px solid #EEF1F5; border-radius: var(--radius-sm);
+}
+.ck-drill__path {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; color: #333;
+}
+.ck-drill__sep { font-style: normal; color: #B0B7C3; margin: 0 3px; }
+.ck-drill__export { margin-left: auto; }
+.ck-drill__chart { height: 430px; }
+.ck-drill__legend {
+  display: flex; justify-content: center; gap: 24px; margin-top: 6px;
+  font-size: 12px; color: #333;
+}
+.ck-drill__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ck-drill__legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.ck-drill__line { height: 2px !important; background: #D0021B; position: relative; }
+.ck-drill__line::after {
+  content: ''; width: 6px; height: 6px; border: 1px solid #D0021B; border-radius: 50%;
+  position: absolute; left: 4px; top: -3px; background: #FFF; box-sizing: border-box;
+}
+.ck-drill__table { width: 100%; font-size: 12px; table-layout: fixed; }
+.ck-drill__table th, .ck-drill__table td { height: 40px; padding: 0 8px; }
+.ck-drill__table th { background: #F2F2F2; color: #505050; font-weight: 400; text-align: left; }
+.ck-drill__table td { border-bottom: 1px solid #EEF1F5; color: #333; }
+.ck-drill__table tbody tr:hover td { background: #F5FBFF; }
+.ck-drill__ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-drill__sort { color: #AAB2BD; font-size: 10px; margin-left: 2px; }
+.ck-drill__tag {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 40px; height: 22px; padding: 0 6px;
+  border: 1px solid #8CC7F2; border-radius: 3px; color: #008EE0; font-size: 11px;
+}
+.ck-drill__page {
+  display: flex; align-items: center; justify-content: flex-end; gap: 16px;
+  padding: 12px 4px 0; font-size: 12px; color: #667085;
+}
+.ck-drill__pager { display: inline-flex; align-items: center; gap: 8px; }
+.ck-drill__pager button {
+  width: 24px; height: 24px; border: 1px solid #D9D9D9; border-radius: 3px;
+  background: #FFF; color: #666; cursor: pointer;
+}
+.ck-drill__pager button:disabled { color: #C5CBD5; cursor: default; }
+.ck-drill__pager b {
+  min-width: 24px; height: 24px; display: inline-grid; place-items: center;
+  border: 1px solid #008EE0; border-radius: 3px; color: #008EE0; font-weight: 400;
+}
+@media (max-width: 1500px) {
+  .ck-drill__chart { height: 380px; }
+  .ck-drill__table { font-size: 11px; }
+  .ck-drill__table th, .ck-drill__table td { padding: 0 6px; }
+}
+
+/* 物资小类分析：三级联动标签 / 取消下级联动 */
+.ck-matlink {
+  display: flex; align-items: center; gap: 8px; min-height: 22px;
+  margin: -4px 0 8px; font-size: 12px; color: #4A5568;
+}
+.ck-matlink__tag {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 6px;
+  background: #EAF4FF; color: #087CFF; border-radius: 3px;
+}
+.ck-matlink__tag b { cursor: pointer; font-weight: 400; opacity: .7; }
+.ck-matlink__tag b:hover { opacity: 1; }
+.ck-matlink__cancel { margin-left: auto; color: #2468F2; cursor: pointer; }
+.ck-matlink__cancel:hover { text-decoration: underline; }

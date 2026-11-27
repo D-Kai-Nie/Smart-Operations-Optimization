@@ -28,7 +28,8 @@
     condText: '',          // 就地展示的条件摘要（看板同款反馈）
     supTab: 'resource',
     assetTab: 'stats',     // 资产报表：资产统计报表（按项目）/ 资产明细表（按资产编码）
-    sortKey: '', sortDir: 'asc'
+    sortKey: '', sortDir: 'asc',
+    deepLink: ''   // 已消费的深链接条件签名（避免翻页 / 重绘覆盖用户后续筛选）
   };
   D.reportState = RS;
 
@@ -53,15 +54,16 @@
     for (let k = 0; k < n; k++) out.push(SUP_MAT_SMALL[((i < 0 ? 0 : i) + k * 3) % SUP_MAT_SMALL.length]);
     return out;
   }
-  /* 分供商原始行是静态的：映射结果缓存一次，查询只做过滤不重复复制 */
-  let supplierRowsCache = null;
-  function supplierReportRows() {
-    if (!supplierRowsCache) {
-      supplierRowsCache = rowsOf('supplier').map(function (r) {
+  /* 分供商原始行是静态的：映射结果按年份缓存一次，查询只做过滤不重复复制 */
+  const supplierRowsCache = {};
+  function supplierReportRows(year) {
+    const key = year || 2026;
+    if (!supplierRowsCache[key]) {
+      supplierRowsCache[key] = rowsOf('supplier', year).map(function (r) {
         return Object.assign({}, r, { matSmall: supplierMatSmall(r.name) });
       });
     }
-    return supplierRowsCache;
+    return supplierRowsCache[key];
   }
 
   /* ---------- 字段集（附录 B/C/D/E/F） ---------- */
@@ -83,14 +85,45 @@
 
   /* ---------- 行数据 ---------- */
   let cache = null;
-  function rowsOf(ds) {
+  function rowsOf(ds, year) {
     if (!cache) cache = {};
-    if (!cache[ds]) {
-      cache[ds] = ds === 'settlement' ? D.genSettleRows(80)
-        : ds === 'contract' ? D.genContractRows(1000)
-          : ds === 'asset' ? D.genAssetRows(80) : D.genSupplierRows(80);
+    const key = ds + (year ? '@' + year : '');
+    if (!cache[key]) {
+      cache[key] = ds === 'settlement' ? D.genSettleRows(80, null, year)
+        : ds === 'contract' ? D.genContractRows(1000, null, null, year)
+          : ds === 'asset' ? D.genAssetRows(80, null, year) : D.genSupplierRows(80, null, year);
     }
-    return cache[ds];
+    return cache[key];
+  }
+  /* 日期条件覆盖到的数据年份：默认 2026；2025 单年取历史样例；
+     跨年区间（如 2025-09 ~ 2026-09）同时取 2025 + 2026，由 applyConds 再按日期切分。 */
+  function reportYears(dsKey) {
+    if (dsKey !== 'contract' && dsKey !== 'settlement' &&
+      dsKey !== 'supplier' && dsKey !== 'asset') return [null];
+    const d = RS.conds && (RS.conds.date || RS.conds.signDate);
+    if (!Array.isArray(d) || !d[0]) return [null];
+    const y0 = +String(d[0]).slice(0, 4);
+    const y1 = +String(d[1] || d[0]).slice(0, 4);
+    if (!isFinite(y0) || !isFinite(y1)) return [null];
+    const years = [];
+    if (y0 <= 2025 && y1 >= 2025) years.push(2025);
+    if (y0 <= 2026 && y1 >= 2026) years.push(2026);
+    return years.length ? years : [null];
+  }
+  function rowsOfYears(dsKey) {
+    return reportYears(dsKey).reduce(function (all, y) {
+      return all.concat(rowsOf(dsKey, y));
+    }, []);
+  }
+  function supplierRowsOfYears() {
+    return reportYears('supplier').reduce(function (all, y) {
+      return all.concat(supplierReportRows(y));
+    }, []);
+  }
+  function resourceRowsOfYears() {
+    return reportYears('supplier').reduce(function (all, y) {
+      return all.concat(D.genResourceRows(80, y));
+    }, []);
   }
 
   /* ---------- 组织下钻路径（BR-1：全局→二级→三级→项目） ---------- */
@@ -174,6 +207,54 @@
   /* 局级总览的行是「单位」，条件里的二级单位要落到 name 上 */
   const OVERVIEW_ALIAS = { org2: 'name' };
 
+  /* 总览筛选：只把总览筛选条上真实存在的条件落到明细行，
+     再按命中的 org2 收窄单位行。这样总览筛选不是只记录条件，而是真实改变单位结果集；
+     同时不会被明细页带回来的隐藏条件（如 contract / supplier）误伤。 */
+  const OVERVIEW_FIELDS = ['date', 'org2', 'org3', 'pStatus', 'pType',
+    'matBig', 'matMid', 'matSmall'];
+  function overviewIsHistorical(dsKey) {
+    if (dsKey !== 'contract' && dsKey !== 'settlement') return false;
+    const years = reportYears(dsKey);
+    return years.length === 1 && years[0] === 2025;
+  }
+  function overviewIsCrossYear(dsKey) {
+    if (dsKey !== 'contract' && dsKey !== 'settlement') return false;
+    return reportYears(dsKey).length > 1;
+  }
+  function overviewConds(dsKey) {
+    const out = {};
+    const skipDate = overviewIsHistorical(dsKey);
+    OVERVIEW_FIELDS.forEach(function (k) {
+      /* 2025 年使用独立的样例快照，不按 2026 明细行过滤单位 */
+      if (k === 'date' && skipDate) return;
+      const v = RS.conds && RS.conds[k];
+      if (v != null && v !== '' && !(Array.isArray(v) && !v.filter(Boolean).length)) out[k] = v;
+    });
+    return out;
+  }
+  function overviewFilterActive(conds) {
+    return Object.keys(conds || {}).some(function (k) {
+      const v = conds[k];
+      /* 默认日期区间是报表上下文，不算用户额外筛选，避免无操作查询把单位行筛掉 */
+      if (k === 'date' && Array.isArray(v) &&
+        v[0] === D.defaultRange[0] && v[1] === D.defaultRange[1]) return false;
+      return true;
+    });
+  }
+  function overviewOrgSet(dsKey) {
+    const conds = overviewConds(dsKey);
+    if (!overviewFilterActive(conds)) return null;
+    const alias = dsKey === 'contract'
+      ? Object.assign({}, COND_ALIAS.contract, { date: 'signDate' })
+      : COND_ALIAS[dsKey];
+    const rows = rowsOfYears(dsKey).filter(function (r) { return D.scope.canSeeRow(r); });
+    const set = {};
+    applyConds(rows, conds, alias).forEach(function (r) {
+      if (r.org2) set[r.org2] = 1;
+    });
+    return set;
+  }
+
   /* 当前报表页签的最终结果集：条件过滤 + 组织权限 + 按页签聚合。
      查询命中数、表体、合计都从这里取，避免四条管线各写一遍。 */
   function reportRows(dsKey) {
@@ -182,18 +263,18 @@
     };
     if (dsKey === 'supplier') {
       if (RS.supTab === 'cooperation') {
-        return aggregateSupplierRows(visible(applyConds(supplierReportRows(), RS.conds)));
+        return aggregateSupplierRows(visible(applyConds(supplierRowsOfYears(), RS.conds)));
       }
       if (RS.supTab === 'resource') {
-        return aggregateResourceRows(visible(applyConds(D.genResourceRows(80), RS.conds)));
+        return aggregateResourceRows(visible(applyConds(resourceRowsOfYears(), RS.conds)));
       }
       return [];
     }
     /* 资产统计报表按项目聚合：命中数也要按项目数算，不能报 80 条资产却只显示 N 个项目 */
     if (dsKey === 'asset' && RS.assetTab === 'stats') {
-      return aggregateAssetRows(visible(applyConds(rowsOf('asset'), RS.conds)));
+      return aggregateAssetRows(visible(applyConds(rowsOfYears('asset'), RS.conds)));
     }
-    return visible(applyConds(rowsOf(dsKey), RS.conds, COND_ALIAS[dsKey]));
+    return visible(applyConds(rowsOfYears(dsKey), RS.conds, COND_ALIAS[dsKey]));
   }
 
   /* 条件命中数：让「查询」的结果可被核对（反馈里直接写出筛掉后剩多少条）
@@ -201,8 +282,9 @@
      否则会出现「提示命中 36 条、表里一行都没有」的自相矛盾 */
   function condHits(dsKey, view) {
     if ((dsKey === 'contract' || dsKey === 'settlement') && view !== 'detail') {
-      return applyConds(D.scopeOrgs(D.scope.dataOrgs()).map(function (o) { return { name: o.name }; }),
-        RS.conds, OVERVIEW_ALIAS).length;
+      const orgs = D.scopeOrgs(D.scope.dataOrgs());
+      const set = overviewOrgSet(dsKey);
+      return (set ? orgs.filter(function (o) { return set[o.name]; }) : orgs).length;
     }
     return reportRows(dsKey).length;
   }
@@ -337,6 +419,55 @@
     return { full: (D.REPORT_UNITS[name] || [])[0] || '', bargain: k.secondBargain, orderRatio: k.orderRatio,
       payRatio: k.payRatio, orderPlan: k.orderPlan, monthSettle: k.monthSettle, totalSettle: k.totalSettle };
   }
+  /* 物资总览 2025 样例：率值小幅回退，供 2025 / 跨年总览使用 */
+  function matMetrics2025(name) {
+    const b = matMetrics(name);
+    if (!b) return null;
+    return Object.assign({}, b, {
+      bargain: D.round(b.bargain - 0.30, 2),
+      orderRatio: D.round(b.orderRatio - 0.50, 2),
+      payRatio: D.round(b.payRatio - 0.40, 2),
+      orderPlan: D.round(b.orderPlan - 0.30, 2),
+      monthSettle: D.round(b.monthSettle - 0.60, 2),
+      totalSettle: D.round(b.totalSettle - 0.50, 2)
+    });
+  }
+  /* 跨年总览：物资率值等权平均；采购金额相加、率值按对应金额加权 */
+  function mergeMatMetrics(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    const out = { full: a.full || b.full };
+    MAT_KEYS.forEach(function (k) {
+      out[k[0]] = D.round(((a[k[0]] || 0) + (b[k[0]] || 0)) / 2, 2);
+    });
+    return out;
+  }
+  function wrPair(v1, w1, v2, w2) {
+    const w = (w1 || 0) + (w2 || 0);
+    if (!w) return null;
+    return D.round(((v1 || 0) * (w1 || 0) + (v2 || 0) * (w2 || 0)) / w, 2);
+  }
+  function mergePurMetrics(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    const mat = (a.mat || 0) + (b.mat || 0);
+    const lab = (a.lab || 0) + (b.lab || 0);
+    const spec = (a.spec || 0) + (b.spec || 0);
+    const sum = mat + lab + spec;
+    return {
+      full: a.full || b.full, mat: mat, lab: lab, spec: spec, sum: sum,
+      cdMat: wrPair(a.cdMat, a.mat, b.cdMat, b.mat),
+      cdSpec: wrPair(a.cdSpec, (a.lab || 0) + (a.spec || 0), b.cdSpec, (b.lab || 0) + (b.spec || 0)),
+      cdSum: wrPair(a.cdSum, a.sum, b.cdSum, b.sum),
+      benefit: wrPair(a.benefit, a.sum, b.benefit, b.sum),
+      central: wrPair(a.central, a.mat, b.central, b.mat),
+      subCentral: wrPair(a.subCentral, (a.lab || 0) + (a.spec || 0), b.subCentral, (b.lab || 0) + (b.spec || 0)),
+      direct: wrPair(a.direct, a.sum, b.direct, b.sum),
+      plan: wrPair(a.plan, a.sum, b.plan, b.sum),
+      lead: D.round(((a.lead || 0) + (b.lead || 0)) / 2, 1),
+      downPct: wrPair(a.downPct, a.sum, b.downPct, b.sum)
+    };
+  }
   function meanMetrics(rows, keys) {
     const acc = {};
     keys.forEach(function (k) {
@@ -409,11 +540,22 @@
     const scoped = D.scope.level !== 1;
     const isMat = dsKey === 'settlement';
     const keys = isMat ? MAT_KEYS : null;
-    const metricsOf = isMat ? matMetrics : D.reportUnitMetrics;
+    const historical = overviewIsHistorical(dsKey);
+    const crossYear = overviewIsCrossYear(dsKey);
+    const metricsOf = isMat
+      ? (crossYear
+        ? function (n) { return mergeMatMetrics(matMetrics2025(n), matMetrics(n)); }
+        : (historical ? matMetrics2025 : matMetrics))
+      : (crossYear
+        ? function (n) { return mergePurMetrics(D.reportUnitMetrics2025(n), D.reportUnitMetrics(n)); }
+        : (historical ? D.reportUnitMetrics2025 : D.reportUnitMetrics));
     let rows = [], acc = null;
 
     if (lv === 2) {
-      const visible = D.scopeOrgs(D.scope.dataOrgs());
+      const orgSet = overviewOrgSet(dsKey);
+      const visible = D.scopeOrgs(D.scope.dataOrgs()).filter(function (o) {
+        return !orgSet || orgSet[o.name];
+      });
       rows = visible.map(function (o) {
         return Object.assign({ name: o.name, level: 2 }, metricsOf(o.name) || {});
       });
@@ -434,7 +576,7 @@
       if (!scoped) {
         /* 局合计行：金额 = 各单位之和（可逐项校验）；采购比率取局口径值（对齐样例） */
         rows = [Object.assign({ name: '中国建筑第八工程局有限公司', level: 2, sumRow: true }, acc,
-          isMat ? null : D.REPORT_BUREAU)]
+          isMat ? null : (historical || crossYear ? {} : D.REPORT_BUREAU))]
           .concat(isMat ? [] : [{ name: '中建八局总部', level: 2, hqRow: true, plan: 76.92, lead: 25.3,
             mat: null, lab: null, spec: null, sum: null, cdMat: null, cdSpec: null, cdSum: null, benefit: null,
             central: null, subCentral: null, direct: null, downPct: null }])
@@ -464,6 +606,7 @@
       '<div class="dsc-card__title">' + (isMat ? '物资指标汇总' : '采购指标汇总') + ' · ' + lvName + '</div>' +
       '<div class="dsc-card__extra">点击单位名进入下一级' + (lv > 2 ? '　·　可「返回上一级」' : '') +
       '　·　首行为局合计' + (isMat ? '（各单位均值）' : '（等于下方各单位之和）') +
+      (historical ? '　·　2025 年样例快照' : (crossYear ? '　·　2025–2026 合并口径' : '')) +
       D.colGear('data-rp-cols="ov-' + dsKey + '"',
         '设置列：' + (isMat ? '物资' : '采购') + '指标汇总的显示字段') + '</div></div>' +
       D.table({
@@ -646,7 +789,37 @@
   /* ============================================================
      页面
      ============================================================ */
+  /* 看板 / 卡片跳报表：把 URL 上的时间、项目、分供商条件带入筛选条。
+   只在深链接签名变化时消费一次，后续翻页 / 改条件不会被旧 URL 覆盖。 */
+  function applyDeepLink(q) {
+    const start = q.start || '', end = q.end || '';
+    const project = q.project || '', name = q.name || '';
+    const tab = q.tab || q.supTab || '';
+    const has = !!(start || end || project || name || tab);
+    const sig = [q.ds || '', q.view || '', tab, start, end, project, name].join('|');
+    if (RS.deepLink === sig) return;
+    RS.deepLink = sig;
+    if (!has) {
+      /* 全新打开报表：清掉上一页可能残留的深链接条件 */
+      RS.conds = {}; RS.condText = ''; RS.page = 1; RS.sortKey = '';
+      return;
+    }
+    RS.conds = {};
+    if (start && end) RS.conds.date = [start, end];
+    if (project) RS.conds.project = project;
+    if (name) RS.conds.name = name;
+    RS.condText = '';
+    RS.page = 1;
+    RS.sortKey = '';
+    if (q.ds === 'purchase' && !q.view) RS.view = 'overview';
+    if (tab) RS.supTab = tab;
+    if (q.ds === 'purchase') {
+      RS.overviewOrg = ''; RS.overviewLevel = 2; RS.overviewBase = null;
+    }
+  }
+
   D.pages.report = function (q) {
+    applyDeepLink(q);
     const dsKey = q.ds === 'material' ? 'settlement' : q.ds === 'supplier' ? 'supplier' : q.ds === 'asset' ? 'asset' : 'contract';
     const meta = DS[q.ds] || DS.purchase;
     const view = q.view || RS.view || 'overview';   // 页签在页内切换，不全页刷新
@@ -779,8 +952,12 @@
           const val = Array.isArray(v[k]) ? v[k].filter(Boolean).join(' ~ ') : v[k];
           return named[k] + '「' + val + '」';
         });
+        const isOverview = (dsKey === 'contract' || dsKey === 'settlement') && view !== 'detail';
+        const hitUnit = isOverview ? ' 个单位' : ' 条';
+        const overviewNote = isOverview && cond.length
+          ? '（单位行按条件筛选，指标仍为单位总口径）' : '';
         RS.condText = cond.length ? '已按 ' + cond.length + ' 个条件筛选 · 命中 ' + condHits(dsKey, view) +
-          ' 条：' + cond.slice(0, 3).join('，') + (cond.length > 3 ? ' 等' : '') : '';
+          hitUnit + overviewNote + '：' + cond.slice(0, 3).join('，') + (cond.length > 3 ? ' 等' : '') : '';
         D.toast(RS.condText || '未填筛选条件，返回全量（默认本年度 1 月 1 日 ~ 今日）');
         if ((q.ds === 'purchase' || q.ds === 'material') && view !== 'detail') {
           RS.overviewLevel = 2; RS.overviewOrg = ''; RS.overviewBase = null;
@@ -818,9 +995,21 @@
       const rv = t.closest('[data-rv]');
       if (rv) {
         RS.view = rv.getAttribute('data-rv'); RS.page = 1;
+        /* 页签是页内导航：同步 route.params，否则 D.render 仍读到旧的 q.view；
+           同时保留 org 等上下文参数，刷新后不会回到局总部视角。 */
+        const nextParams = Object.assign({}, D.route.params, {
+          page: 'report', ds: q.ds || 'purchase'
+        });
+        if (RS.view === 'overview') delete nextParams.view;
+        else nextParams.view = RS.view;
+        D.route.params = nextParams;
         if (history.replaceState) {
-          history.replaceState(null, '', '?page=report&ds=' + encodeURIComponent(q.ds) +
-            (RS.view === 'overview' ? '' : '&view=' + RS.view));
+          const qs = Object.keys(nextParams).filter(function (k) {
+            return nextParams[k] != null && nextParams[k] !== '';
+          }).map(function (k) {
+            return k + '=' + encodeURIComponent(nextParams[k]);
+          }).join('&');
+          history.replaceState(null, '', '?' + qs);
         }
         D.render();
         return;
@@ -953,7 +1142,7 @@
         const code = lk.getAttribute('data-link') || lk.textContent;
         /* 资产编码：打开资产详情（行数据），而不是通用的单据详情模板 */
         if (dsKey === 'asset') {
-          const row = rowsOf('asset').filter(function (r) { return r.assetCode === code; })[0];
+          const row = rowsOfYears('asset').filter(function (r) { return r.assetCode === code; })[0];
           if (row) {
             D.modal({ title: '资产详情', width: 760, body: assetDetailHTML(row),
               buttons: [{ text: '关闭', cls: '', act: 'cancel' }] });

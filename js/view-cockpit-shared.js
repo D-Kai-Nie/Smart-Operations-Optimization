@@ -17,8 +17,11 @@ window.APP = window.APP || {};
     inGrain: '日',             // 招标开始日期粒度
     matCustom: '水泥',          // 物资小类分析第 4 张自定义主材
     matGrain: '月',             // 采购物资日期粒度
+    orgIn: [],                  // 物资进场数据实施单位（组织树多选，三级单位标签）
+    orgBoard: [],               // 采购榜单实施单位（组织树多选，三级单位标签）
     regionIn: [],               // 物资进场数据区域选择（D.render 后保留）
     regionSmall: [],            // 物资小类分析区域选择（D.render 后保留）
+    matLink: { month: '', org2: '', org3: '', org3Short: '' }, // 物资小类分析三级联动
     boardTab: 'project',
     boardTops: { project: 10, supplier: 10, material: 10 }, // 三个榜单各自 TOP 条数
     advanced: false,
@@ -80,6 +83,7 @@ window.APP = window.APP || {};
         (o.advLabel || '展开') + CARET + '</span>'
       : '';
     return '<div class="ck-filter__foot">' + adv +
+      '<span class="ck-filter__chips" data-ck-chips hidden></span>' +
       '<span class="ck-filter__hint"' + (o.hint ? '' : ' hidden') + '>' + esc(o.hint || '') + '</span>' +
       '<span class="ck-filter__foot-right">' + (o.extra || '') +
       '<button class="ck-btn ck-btn--primary" ' + (o.queryAttr || 'data-ck-query') + '>查询</button>' +

@@ -318,7 +318,12 @@ window.APP = window.APP || {};
     box.__regionBound = true;
     box.addEventListener('click', function (e) {
       const el = e.target.closest('[data-region]');
-      if (!el) { regionCloseAll(box); return; }
+      /* 组织树与区域树共用同一套面板样式；点击组织树内部时不能被区域树的「点外部关闭」误伤 */
+      if (!el) {
+        if (e.target.closest && e.target.closest('[data-orgtree]')) return;
+        regionCloseAll(box);
+        return;
+      }
       const toggle = e.target.closest('[data-region-toggle]');
       if (toggle) {
         const p = toggle.getAttribute('data-region-toggle');
@@ -415,6 +420,260 @@ window.APP = window.APP || {};
     });
     input.addEventListener('blur', function () { setTimeout(function () { wrap.classList.remove('org-select--open'); }, 180); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && onPick) onPick(input.value); });
+  };
+
+  /* ============================================================
+     组织树多选（实施单位：局总部 → 二级单位 → 三级单位）
+     三级单位为叶子；勾选二级 / 局总部会联动其下全部三级单位。
+     支持节点展开 / 收起、名称模糊搜索、全选 / 清空；视觉复用区域树。
+     ============================================================ */
+  let orgTreeSeq = 0;
+  D.orgTreePicker = function (opt) {
+    opt = opt || {};
+    const id = 'ot' + (++orgTreeSeq);
+    return '<div class="dsc-region dsc-orgtree" data-orgtree data-orgtree-id="' + id +
+      '" data-orgtree-key="' + esc(opt.key || '') + '" data-orgtree-value="' +
+      esc(JSON.stringify(opt.value || [])) + '" data-orgtree-ph="' + esc(opt.ph || '请选择实施单位') + '">' +
+      '<div class="dsc-region__box" data-orgtree-box><span class="dsc-region__ph">' +
+      esc(opt.ph || '请选择实施单位') + '</span></div>' +
+      '<div class="dsc-region__panel">' +
+      '<div class="dsc-region__search"><input type="text" data-orgtree-search ' +
+      'placeholder="搜索二级 / 三级单位" autocomplete="off"/></div>' +
+      '<div class="dsc-region__tools"><span data-orgtree-all>全选</span>' +
+      '<span data-orgtree-none>清空</span>' +
+      '<span class="dsc-region__count" data-orgtree-count>未选择</span>' +
+      '<span class="dsc-region__close" data-orgtree-close>收起</span></div>' +
+      '<div class="dsc-region__tree dsc-scroll" data-orgtree-tree></div>' +
+      '</div>' +
+      '<input type="hidden" data-ck-field="' + esc(opt.field || '实施单位') + '" value=""/>' +
+      '</div>';
+  };
+
+  function orgTreeInit(el, tree) {
+    const t = tree || (D.orgTree ? D.orgTree() : []);
+    const leaves = [], paths = {};
+    function walk(node, path) {
+      const kids = node.children || [];
+      if (!kids.length) { leaves.push(node.label); paths[path] = [node.label]; return [node.label]; }
+      let acc = [];
+      kids.forEach(function (c) { acc = acc.concat(walk(c, path + '/' + c.label)); });
+      paths[path] = acc;
+      return acc;
+    }
+    t.forEach(function (n) { walk(n, n.label); });
+    const leafSet = {};
+    leaves.forEach(function (x) { leafSet[x] = 1; });
+    let initial = [];
+    try { initial = JSON.parse(el.getAttribute('data-orgtree-value') || '[]'); } catch (e) { initial = []; }
+    if (!Array.isArray(initial)) initial = initial ? [initial] : [];
+    el.__ot = {
+      tree: t, leaves: leaves, paths: paths,
+      selected: new Set(initial.filter(function (x) { return leafSet[x]; })),
+      expanded: new Set()
+    };
+    if (t[0]) el.__ot.expanded.add(t[0].label);
+    orgTreeRender(el);
+  }
+  function orgTreeMatch(node, kw) {
+    return !kw || String(node.label).indexOf(kw) >= 0 || String(node.full || '').indexOf(kw) >= 0;
+  }
+  function orgTreeNodeState(el, path) {
+    const paths = el.__ot.paths[path] || [];
+    let n = 0;
+    paths.forEach(function (x) { if (el.__ot.selected.has(x)) n++; });
+    return { n: n, total: paths.length, state: n === 0 ? 'none' : (n === paths.length ? 'all' : 'some') };
+  }
+  /* 展示用节点：某个二级单位下的三级单位全选时，折叠成该二级单位，
+     避免勾选「一公司」后输入框里出现一长串三级单位名 */
+  function orgTreeDisplayNodes(el) {
+    const out = [];
+    function walk(node, path) {
+      const kids = node.children || [];
+      const leaves = el.__ot.paths[path] || [];
+      if (kids.length && leaves.length && leaves.every(function (x) { return el.__ot.selected.has(x); })) {
+        out.push({ label: node.label, full: node.full || node.label });
+        return;
+      }
+      if (!kids.length) {
+        if (el.__ot.selected.has(node.label)) out.push({ label: node.label, full: node.label });
+        return;
+      }
+      kids.forEach(function (c) { walk(c, path + '/' + c.label); });
+    }
+    el.__ot.tree.forEach(function (n) { walk(n, n.label); });
+    return out;
+  }
+  function orgTreeLeaf(el, node, path) {
+    const checked = el.__ot.selected.has(node.label);
+    return '<label class="dsc-region__leaf"><input type="checkbox" value="' + esc(node.label) +
+      '" data-orgtree-leaf="' + esc(path) + '"' + (checked ? ' checked' : '') +
+      '/><span>' + esc(node.label) + '</span></label>';
+  }
+  function orgTreeNode(el, node, path, kw) {
+    const kids = node.children || [];
+    const childHtml = kids.map(function (c) {
+      return orgTreeNode(el, c, path + '/' + c.label, kw);
+    }).join('');
+    if (!orgTreeMatch(node, kw) && !childHtml) return '';
+    if (!kids.length) return orgTreeLeaf(el, node, path);
+    const st = orgTreeNodeState(el, path);
+    const open = !!kw || el.__ot.expanded.has(path);
+    return '<div class="dsc-region__node dsc-region__node--org">' +
+      '<div class="dsc-region__row">' +
+      '<button type="button" class="dsc-region__caret' + (open ? ' is-open' : '') +
+      '" data-orgtree-toggle="' + esc(path) + '" aria-label="展开 / 收起">' + REGION_CARET + '</button>' +
+      '<label class="dsc-region__check"><input type="checkbox" value="' + esc(path) +
+      '" data-orgtree-parent="' + esc(path) + '" data-state="' + st.state + '"' +
+      (st.state === 'all' ? ' checked' : '') + '/>' +
+      '<span title="' + esc(node.full || node.label) + '">' + esc(node.label) + '</span>' +
+      '<em>' + st.total + '</em></label></div>' +
+      '<div class="dsc-region__children' + (open ? ' is-open' : '') + '">' + childHtml + '</div></div>';
+  }
+  function orgTreeRenderTree(el) {
+    const host = el.querySelector('[data-orgtree-tree]');
+    if (!host) return;
+    const kw = (el.querySelector('[data-orgtree-search]').value || '').trim();
+    const html = el.__ot.tree.map(function (n) {
+      return orgTreeNode(el, n, n.label, kw);
+    }).join('');
+    host.innerHTML = html || '<div class="dsc-region__empty">未找到匹配单位</div>';
+    host.querySelectorAll('[data-orgtree-parent][data-state="some"]').forEach(function (x) {
+      x.indeterminate = true;
+    });
+  }
+  function orgTreeRenderBox(el) {
+    const ot = el.__ot;
+    const vals = Array.from(ot.selected);
+    const nodes = orgTreeDisplayNodes(el);
+    const total = ot.leaves.length;
+    const box = el.querySelector('[data-orgtree-box]');
+    const count = el.querySelector('[data-orgtree-count]');
+    const hidden = el.querySelector('[data-ck-field]');
+    if (count) count.textContent = nodes.length ? '已选 ' + nodes.length + ' 个单位' : '未选择';
+    if (hidden) {
+      if (!vals.length) hidden.value = '';
+      else if (vals.length >= total) hidden.value = '全部实施单位';
+      else {
+        const names = nodes.map(function (n) { return n.label; });
+        hidden.value = names.length > 6
+          ? names.slice(0, 6).join('、') + ' 等 ' + names.length + ' 个单位'
+          : names.join('、');
+      }
+    }
+    if (!box) return;
+    if (!vals.length) {
+      box.innerHTML = '<span class="dsc-region__ph">' +
+        esc(el.getAttribute('data-orgtree-ph') || '请选择实施单位') + '</span>';
+      return;
+    }
+    if (vals.length >= total) {
+      box.innerHTML = '<span class="dsc-region__chip dsc-region__chip--all">全部实施单位（' + total + ' 个）</span>';
+      return;
+    }
+    let html = nodes.slice(0, 2).map(function (n) {
+      return '<span class="dsc-region__chip" title="' + esc(n.full) + '">' + esc(n.label) + '</span>';
+    }).join('');
+    if (nodes.length > 2) html += '<span class="dsc-region__chip">+' + (nodes.length - 2) + '</span>';
+    box.innerHTML = html;
+  }
+  function orgTreeRender(el) {
+    orgTreeRenderTree(el);
+    orgTreeRenderBox(el);
+  }
+  function orgTreeEmit(el) {
+    if (!el || !el.__ot || typeof CustomEvent !== 'function') return;
+    el.dispatchEvent(new CustomEvent('orgchange', {
+      bubbles: true,
+      detail: { values: Array.from(el.__ot.selected) }
+    }));
+  }
+  D.orgTreeClear = function (el) {
+    if (!el || !el.__ot) return;
+    el.__ot.selected.clear();
+    const search = el.querySelector('[data-orgtree-search]');
+    if (search) search.value = '';
+    orgTreeRender(el);
+    orgTreeEmit(el);
+  };
+  D.orgTreeValues = function (el) {
+    return el && el.__ot ? Array.from(el.__ot.selected) : [];
+  };
+  /* 供筛选反馈展示：全选显示「全部实施单位」，否则用折叠后的二级 / 三级单位名 */
+  D.orgTreeLabels = function (el) {
+    if (!el || !el.__ot) return [];
+    if (el.__ot.selected.size >= el.__ot.leaves.length) return ['全部实施单位'];
+    return orgTreeDisplayNodes(el).map(function (n) { return n.label; });
+  };
+  D.bindOrgTreePickers = function (root, tree) {
+    const box = typeof root === 'string' ? document.querySelector(root) : root;
+    if (!box) return;
+    box.querySelectorAll('[data-orgtree]').forEach(function (el) {
+      if (!el.__ot) orgTreeInit(el, tree || (D.orgTree ? D.orgTree() : []));
+    });
+    if (box.__orgTreeBound) return;
+    box.__orgTreeBound = true;
+    box.addEventListener('click', function (e) {
+      const el = e.target.closest('[data-orgtree]');
+      if (!el) return;
+      const toggle = e.target.closest('[data-orgtree-toggle]');
+      if (toggle) {
+        const path = toggle.getAttribute('data-orgtree-toggle');
+        if (el.__ot.expanded.has(path)) el.__ot.expanded.delete(path);
+        else el.__ot.expanded.add(path);
+        orgTreeRenderTree(el);
+        e.preventDefault(); e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-orgtree-box]')) {
+        const open = !el.classList.contains('dsc-region--open');
+        box.querySelectorAll('.dsc-region--open').forEach(function (x) { x.classList.remove('dsc-region--open'); });
+        if (open) el.classList.add('dsc-region--open');
+        e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-orgtree-all]')) {
+        el.__ot.leaves.forEach(function (x) { el.__ot.selected.add(x); });
+        orgTreeRender(el); orgTreeEmit(el); e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-orgtree-none]')) {
+        el.__ot.selected.clear();
+        orgTreeRender(el); orgTreeEmit(el); e.stopPropagation(); return;
+      }
+      if (e.target.closest('[data-orgtree-close]')) {
+        el.classList.remove('dsc-region--open');
+        e.stopPropagation(); return;
+      }
+      if (e.target.closest('.dsc-region__panel')) e.stopPropagation();
+    });
+    box.addEventListener('change', function (e) {
+      const el = e.target.closest('[data-orgtree]');
+      if (!el || !el.__ot) return;
+      const parent = e.target.closest('[data-orgtree-parent]');
+      if (parent) {
+        const path = parent.getAttribute('data-orgtree-parent');
+        const leaves = el.__ot.paths[path] || [];
+        leaves.forEach(function (x) {
+          if (parent.checked) el.__ot.selected.add(x); else el.__ot.selected.delete(x);
+        });
+        orgTreeRender(el); orgTreeEmit(el);
+        /* 重绘会替换树节点；把焦点还给同一父节点，键盘多选不中断 */
+        const again = Array.prototype.slice.call(el.querySelectorAll('[data-orgtree-parent]'))
+          .filter(function (x) { return x.getAttribute('data-orgtree-parent') === path; })[0];
+        if (again) again.focus();
+        return;
+      }
+      const leaf = e.target.closest('[data-orgtree-leaf]');
+      if (leaf) {
+        const path = leaf.getAttribute('data-orgtree-leaf');
+        if (leaf.checked) el.__ot.selected.add(leaf.value); else el.__ot.selected.delete(leaf.value);
+        orgTreeRender(el); orgTreeEmit(el);
+        const again = Array.prototype.slice.call(el.querySelectorAll('[data-orgtree-leaf]'))
+          .filter(function (x) { return x.getAttribute('data-orgtree-leaf') === path; })[0];
+        if (again) again.focus();
+      }
+    });
+    box.addEventListener('input', function (e) {
+      const input = e.target.closest('[data-orgtree-search]');
+      if (input) orgTreeRenderTree(input.closest('[data-orgtree]'));
+    });
   };
 
   /* ============================================================
@@ -724,20 +983,34 @@ window.APP = window.APP || {};
       '</div><span class="dsc-pager__jump">跳至<input type="text" data-pg-jump value="' + page + '"/>页</span>' +
       '</div></div>';
   };
-  D.bindPager = function (root, cb) {
+  D.bindPager = function (root, cb, opt) {
     const box = typeof root === 'string' ? document.querySelector(root) : root;
     if (!box || box.__pgBound) return;
     box.__pgBound = true;
+    /* stop：页面内子表分页用，避免同一事件继续冒泡到 pageContainer 的全局分页回调 */
+    const stop = !!(opt && opt.stop);
+    const fire = function (o, e) {
+      cb(o);
+      if (stop) e.stopPropagation();
+    };
     box.addEventListener('click', function (e) {
       const b = e.target.closest('[data-pg]');
-      if (b && !b.disabled) cb({ page: +b.getAttribute('data-pg') });
-      else if (e.target.closest('[data-pg-jump]')) { const v = +e.target.value; if (v > 0) cb({ page: v }); }
+      if (b && !b.disabled) fire({ page: +b.getAttribute('data-pg') }, e);
+      else if (e.target.closest('[data-pg-jump]')) {
+        const v = +e.target.value;
+        /* 只在 Enter / 显式跳转时翻页；点击输入框本身不能触发重绘，否则输入框会被替换 */
+        if (e.target.tagName === 'INPUT') return;
+        if (v > 0) fire({ page: v }, e);
+      }
     });
     box.addEventListener('change', function (e) {
-      if (e.target.matches && e.target.matches('[data-pg-size]')) cb({ size: +e.target.value, page: 1 });
+      if (e.target.matches && e.target.matches('[data-pg-size]')) fire({ size: +e.target.value, page: 1 }, e);
     });
     box.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-pg-jump]')) { const v = +e.target.value; if (v > 0) cb({ page: v }); }
+      if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-pg-jump]')) {
+        const v = +e.target.value;
+        if (v > 0) fire({ page: v }, e);
+      }
     });
   };
 
@@ -838,20 +1111,32 @@ window.APP = window.APP || {};
     if (!ov) return;
     document.getElementById('modalTitle').textContent = opt.title || '';
     document.getElementById('modalBody').innerHTML = opt.body || '';
-    document.getElementById('modalFooter').innerHTML = (opt.buttons || [
+    const footer = document.getElementById('modalFooter');
+    const buttons = opt.buttons || [
       { text: '取消', cls: '', act: 'cancel' }, { text: '确定', cls: 'dsc-btn--primary', act: 'ok' }
-    ]).map(function (b) {
+    ];
+    footer.innerHTML = buttons.map(function (b) {
       return '<button class="dsc-btn ' + (b.cls || '') + '" data-modal-act="' + b.act + '">' + esc(b.text) + '</button>';
     }).join('');
+    footer.style.display = buttons.length ? '' : 'none';
     const mEl = ov.querySelector('.dsc-modal');
     mEl.style.width = (opt.width || 720) + 'px';
-    if (opt.cls) mEl.classList.add(opt.cls);
+    /* 只保留本次弹窗的类：上一轮 dsc-drill-dialog 的 max-height 不能泄漏到列设置 / 导出弹窗 */
+    mEl.className = 'dsc-modal' + (opt.cls ? ' ' + opt.cls : '');
+    const body = document.getElementById('modalBody');
+    if (body) body.onclick = null;   // 清除上一次下钻弹窗注册的临时点击处理器
     ov.classList.add('dsc-modal-overlay--visible');
     D.__modalHandler = opt.onAction || null;
   };
   D.closeModal = function () {
     const ov = document.getElementById('modalOverlay');
-    if (ov) ov.classList.remove('dsc-modal-overlay--visible');
+    if (ov) {
+      ov.classList.remove('dsc-modal-overlay--visible');
+      const mEl = ov.querySelector('.dsc-modal');
+      if (mEl) mEl.className = 'dsc-modal';
+    }
+    const body = document.getElementById('modalBody');
+    if (body) body.onclick = null;
     D.__modalHandler = null;
   };
   D.bindModal = function () {
@@ -868,6 +1153,30 @@ window.APP = window.APP || {};
       }
       if (e.target.closest('#modalClose') || e.target === ov) D.closeModal();
     });
+  };
+
+  /* CSV 导出：统一 BOM、字段引号与下载链接，页面只负责组织二维数据 */
+  D.downloadCSV = function (fileName, rows) {
+    const cell = function (v) {
+      return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    };
+    const csv = '﻿' + (rows || []).map(function (r) {
+      return r.map(cell).join(',');
+    }).join('\r\n');
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || '导出数据.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      return true;
+    } catch (e) {
+      return false;
+    }
   };
 
   D.toast = function (msg, type) {

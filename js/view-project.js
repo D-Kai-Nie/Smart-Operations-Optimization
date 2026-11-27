@@ -672,7 +672,7 @@
         const pg = pjPageOf(key);
         if (o.size) { pg.size = o.size; pg.page = 1; } else { pg.page = o.page; }
         D.render();
-      });
+      }, { stop: true });
     });
 
     page.addEventListener('click', function (e) {

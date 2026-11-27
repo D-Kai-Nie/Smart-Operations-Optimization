@@ -259,7 +259,11 @@
           { key: 'overCount', name: '超额招标笔数', width: 130, num: true },
           { key: 'overAmt', name: '超额金额(万元)', width: 140, num: true },
           { key: 'failCount', name: '废标笔数', width: 110, num: true }
-        ], rows: rows.slice(0, 10).map(function (r, i) { return Object.assign({ idx: i + 1 }, r); }), maxHeight: 260
+        ], rows: rows.slice(0, 10).map(function (r, i) {
+          const hide = D.scope.shouldMask ? D.scope.shouldMask(r.name) : false;
+          return Object.assign({ idx: i + 1 }, r,
+            hide ? { overCount: '—', overAmt: '—', failCount: '—' } : {});
+        }), maxHeight: 260
       }) + '</div></div>';
   }
 
