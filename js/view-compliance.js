@@ -359,18 +359,19 @@
       return '<div class="ck-filter__item"><span class="ck-filter__label">' + esc(label) + '</span>' +
         '<span class="ck-field ck-field--date">开始时间 ~ 结束时间</span></div>';
     };
-    return '<div class="ck-filter ck-filter--panel">' +
+    return '<div class="ck-filter ck-filter--panel" data-ck-scope="compliance-main">' +
       '<div class="ck-filter__row">' +
       D.ckField('二级单位', '') + D.ckField('三级单位', '') + D.ckField('项目', '') + D.ckField('项目类型', '') +
       '</div><div class="ck-filter__row">' +
       D.ckField('采购类别', '') + D.ckField('采购方式', '') + D.ckField('项目状态', '') + D.ckField('项目业态', '') +
       '</div>' +
-      '<div class="ck-filter__more" hidden>' +
+      '<div class="ck-filter__more"' +
+      (D.ckUI.advOpen('compliance-main') ? '' : ' hidden') + '>' +
       D.ckField('采购模式', '') + D.ckField('承包模式', '') + D.ckField('地区', '') +
       D.ckField('合同', '') + D.ckField('结算单', '') +
       d('合同签订日期') + d('结算单创建日期') + d('项目创建日期') + d('招标日期') + d('结算单签章日期') +
       '</div>' +
-      D.ckActions(true) +
+      D.ckUI.advActions('compliance-main') +
       '</div>';
   }
 

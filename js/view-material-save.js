@@ -8,7 +8,7 @@
   const late = UI.late;
   const CARET = UI.CARET;
   const section = UI.section, subHead = UI.subHead;
-  const field = late('field'), advActions = late('advActions');
+  const field = late('field'), advActions = late('advActions'), advOpen = late('advOpen');
   const bindMetricTips = late('bindMetricTips');
   const MS = D.materialBoardState;
   const MB_MONTHS = D.materialBoardMonths;
@@ -109,18 +109,18 @@
       mbCards() +
 
       /* 统一查询条：本模块的卡片 / 趋势 / 明细清单共用（原「降本明细」那条重复的已并入此条） */
-      '<div class="ck-filter"><div class="ck-filter__row">' +
+      '<div class="ck-filter" data-ck-scope="material-save"><div class="ck-filter__row">' +
       '<div class="ck-filter__item"><span class="ck-filter__label">日期选择</span>' +
       '<span class="ck-grain" data-ck-grain="日期选择">' + esc(CS.settleGrain) + CARET + '</span>' +
       '<span class="ck-field ck-field--date">2025-06-01 ~ 2026-05-31</span></div>' +
       field('实施单位', '中国建筑第八工程局有限公司') + field('项目名称', '') + field('项目业态', '') +
       field('降本金额正负', MS.sign) + mbItemField() +
       '</div>' +
-      '<div class="ck-filter__more" hidden>' +
+      '<div class="ck-filter__more"' + (advOpen('material-save') ? '' : ' hidden') + '>' +
       field('项目类型', '') + field('二级单位', '') + field('三级单位', '') +
       field('统计月份', '') +
       '</div>' +
-      advActions() + '</div>' +
+      advActions('material-save') + '</div>' +
 
       subHead((mbScopeKey() ? mbItemName(mbScopeKey()) : s.name) + ' · 降本金额与占项目确权产值趋势') +
       '<div class="dsc-chart" id="mbSave" style="height:280px"></div>' +
@@ -322,6 +322,17 @@
         D.toast('已返回上一级');
       } }
     ]);
+
+    /* 降本清单自己的分页：模块内自管，不依赖看板的通用 [data-mb-pager] 循环 */
+    const detailPager = root.querySelector('[data-mb-pager="detailPage"]');
+    if (detailPager) {
+      D.bindPager(detailPager, function (o) {
+        if (o.size) { MS.size = o.size; MS.rankPage = 1; MS.detailPage = 1; }
+        else { MS.detailPage = o.page || 1; }
+        D.toast('已切换到第 ' + MS.detailPage + ' 页');
+        D.render();
+      }, { stop: true });
+    }
   }
 
   D.materialSaveUI = { section: saveSection, after: saveAfter };

@@ -15,7 +15,6 @@
   const subHead = CK.subHead;
   const metricCard = CK.metricCard;
   const metricCards = CK.metricCards;
-  const metricTabs = CK.metricTabs;
   const detailListHead = CK.detailListHead;
   const filterFoot = CK.filterFoot;
   const setFilterMore = CK.setFilterMore;
@@ -35,7 +34,7 @@
   /* ============================================================
      通用片段
      ============================================================ */
-  /* section / subHead / metricCard / metricCards / metricTabs / detailListHead
+  /* section / subHead / metricCard / metricCards / detailListHead
      由 view-cockpit-shared.js 提供（见文件顶部 aliases） */
 
   /* 筛选字段候选值：按字段名给出可选项，供真下拉使用 */
@@ -144,7 +143,6 @@
       '<span class="ck-field ck-field--date">' + esc(v[0]) + ' ~ ' + esc(v[1]) + '</span></div>';
   }
   D.ckField = field;   // 供项目驾驶舱等页面复用同一套筛选字段
-  D.ckActions = actions;   // 供合规看板等页面复用同一套筛选条底栏（展开 + 查询/清空/重置）
   /* filterFoot / setFilterMore 由 view-cockpit-shared.js 提供 */
   /* adv：true → 展开/收起开关（data-ck-adv）；{ attr, label } → 自定义属性与文案 */
   function actions(adv, extra) {
@@ -156,9 +154,15 @@
       extra: extra || ''
     });
   }
-  /* 带状态的「展开 / 收起」入口：重绘后文案必须与 CS.advanced 的实际显隐一致，
-     否则会出现「文案=展开 但更多条件已铺开」的状态分叉 */
-  function advActions() { return actions({ attr: 'data-ck-adv', label: CS.advanced ? '收起' : '展开' }); }
+  /* 筛选条的展开态按 scope 各自保存；所有调用方都必须给出 scope */
+  function advOpen(scope) {
+    return !!(scope && CS.advScopes && CS.advScopes[scope]);
+  }
+  /* 带状态的「展开 / 收起」入口：重绘后文案与更多条件显隐保持一致 */
+  function advActions(scope) {
+    const open = advOpen(scope);
+    return actions({ attr: 'data-ck-adv', label: open ? '收起' : '展开', on: open });
+  }
   /* 读取筛选条里所有真控件的取值 */
   function readConds(box) {
     const out = [];
@@ -219,7 +223,7 @@
       '" data-goto-org="' + esc(shortName) + '" title="' +
       esc((full ? full + '　·　' : '') + '在数据报表中查看该单位') + '">' + esc(shortName) + '</span>';
   }
-  /* 指标明细列表：列 = 排名 + 基本信息 + 指标信息，随指标页签切换 */
+  /* 指标明细列表：列 = 排名 + 基本信息 + 指标信息，随指标切换 */
   const BASIC_KEY = {
     '三级单位': 'org3', '项目': 'project', '项目类型': 'pType', '项目状态': 'pStatus',
     '项目业态': 'pFormat', '承包模式': 'pMode', '合同': 'contract', '合同来源': 'contractSrc',
@@ -235,8 +239,11 @@
       return { key: BASIC_KEY[label], name: label, type: 'text' };
     });
     const info = spec.info.map(function (f) { return { key: f[0], name: f[1], type: f[2], digits: f[3] }; });
-    /* 最后一个比率字段就是该指标本身，按 Axure 图例标红（其余分量保持常规色） */
-    const head = info.filter(function (c) { return c.type === 'pct'; }).pop();
+    /* 主指标列按 Axure 图例标红；默认最后一个比率字段，指标显式给 head 时以 head 为准
+       （采购时效的主列是「平均招采时效」num，不是末尾的招采废标率 pct） */
+    const head = spec.head
+      ? info.filter(function (c) { return c.key === spec.head; })[0]
+      : info.filter(function (c) { return c.type === 'pct'; }).pop();
     if (head) head.danger = true;
     return { basic: basic, info: info };
   }
@@ -275,8 +282,12 @@
   /* 指标明细表：rows 为当前页；totalRows 为全量结果集（合计必须按全量算，不能只算当前页） */
   function metricListTable(o) {
     const fl = metricFieldList(o.metric);
+    /* 调用方漏传分页参数时不让排名算成 NaN；现有调用都显式传值，输出不变 */
+    const page = o.page || 1;
+    const size = o.size || (o.rows ? o.rows.length : 0);
     const all = [{ key: 'name', name: o.unitHead || '二级单位', type: 'text' }].concat(fl.basic, fl.info);
-    const cols = D.colsOf('metric-' + o.metric, all, o.def || metricColumnDef(o.metric));
+    /* colsKey：字段模型相同但需要各自记忆列设置的指标（资产 5 个指标共用 3 套字段） */
+    const cols = D.colsOf(o.colsKey || ('metric-' + o.metric), all, o.def || metricColumnDef(o.metric));
     const tot = metricTotal(o.totalRows || o.rows, cols, o.weightKey);
     /* 主指标合计可由调用方按局口径覆盖（卡片 / 报表总览同源），其余列仍按通用规则聚合 */
     if (o.totalOverride) Object.assign(tot, o.totalOverride);
@@ -303,7 +314,7 @@
       '</tr>' +
       o.rows.map(function (r, i) {
         const hideRankValue = D.scope.shouldMask ? D.scope.shouldMask(r.name) : false;
-        return '<tr><td class="is-center">' + ((o.page - 1) * o.size + i + 1) + '</td>' +
+        return '<tr><td class="is-center">' + ((page - 1) * size + i + 1) + '</td>' +
           cols.map(function (c) {
             const cell = hideRankValue && c.type !== 'text'
               ? '<span class="u-tertiary" title="受限视角仅显示本单位数值">—</span>'
@@ -313,15 +324,20 @@
           }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>';
   }
+  /* 合计行首列文案：局级写「全部 N 个单位」，受限视角只有本单位时写「本单位」 */
+  function scopeTotalName(n) {
+    return D.scope.level > 1 && n === 1 ? '本单位' : '全部 ' + n + ' 个单位';
+  }
   /* 齿轮：按指标打开「设置列」，字段按 基本信息 / 指标信息 分组 */
-  function metricColPicker(metric, title, after) {
+  function metricColPicker(metric, title, after, colKey) {
     const fl = metricFieldList(metric);
     const unitCol = { key: 'name', name: '二级单位', type: 'text' };
     const basic = [unitCol].concat(fl.basic);
     const all = basic.concat(fl.info);
-    /* 分组与 Axure 一致：基本信息（含二级单位）/ 指标信息 */
+    /* 分组与 Axure 一致：基本信息（含二级单位）/ 指标信息；
+       colKey 用于「同一字段模型、不同指标各自记忆列设置」 */
     D.openColPicker({
-      key: 'metric-' + metric, title: title, all: all, def: metricColumnDef(metric),
+      key: colKey || ('metric-' + metric), title: title, all: all, def: metricColumnDef(metric),
       groups: [{ title: '基本信息', items: basic }, { title: '指标信息', items: fl.info }],
       after: after || D.render
     });
@@ -385,6 +401,7 @@
         showConds(el, []);
       } },
       { sel: '[data-ck-reset]', fn: function () {
+        /* 重置只清查询值；展开态是界面偏好，按产品确认保留（不清 advScopes） */
         if (D.cockpitState) {
           D.cockpitState.regionIn = [];
           D.cockpitState.regionSmall = [];
@@ -396,10 +413,14 @@
         D.toast('已重置查询条件'); D.render();
       } },
       { sel: '[data-ck-adv]', fn: function (el) {
-        /* 展开状态按「本筛选条」自己的 DOM 判定，不再用全局 CS.advanced：
-           一页里有多条筛选（F3 项目驾驶舱最多 8 条）时，全局标志会让第二条的首次点击变成收起 */
-        const more = el.closest('.ck-filter').querySelector('.ck-filter__more');
-        setFilterMore(el, more ? more.hidden : false);
+        /* 展开状态按「本筛选条」自己的 DOM 判定，并写到该筛选条的 scope 上；
+           一页里有多条筛选时互不影响，D.render() 后也能保持展开 */
+        const panel = el.closest('.ck-filter');
+        const more = panel && panel.querySelector('.ck-filter__more');
+        const open = more ? more.hidden : false;
+        setFilterMore(el, open);
+        const scope = panel && panel.getAttribute('data-ck-scope');
+        if (scope) CS.advScopes[scope] = open;
       } },
       { sel: '[data-ck-grain]', fn: function (el) {
         const label = el.getAttribute('data-ck-grain');
@@ -433,10 +454,12 @@
     field: field,
     dateRange: dateRange,
     actions: actions,
+    advOpen: advOpen,
     advActions: advActions,
     bindMetricTips: bindMetricTips,
     metricColPicker: metricColPicker,
     metricListTable: metricListTable,
+    scopeTotalName: scopeTotalName,
     commonAfter: commonAfter
   });
 })(window.APP);

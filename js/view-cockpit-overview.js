@@ -7,7 +7,8 @@
   const UI = D.ckUI;
   const late = UI.late;
   const section = UI.section, subHead = UI.subHead;
-  const field = late('field'), dateRange = late('dateRange'), actions = late('actions'), advActions = late('advActions');
+  const field = late('field'), dateRange = late('dateRange'), actions = late('actions');
+  const advActions = late('advActions'), advOpen = late('advOpen');
   const pageHead = late('pageHead'), scopePartialNote = late('scopePartialNote'), commonAfter = late('commonAfter');
   const MONTHS = UI.MONTHS;
   /* 物资图表统一配色：金额蓝、数量绿，物资进场 / 小类分析 / 下钻弹窗共用 */
@@ -204,17 +205,17 @@
     return section('采购物资',
       '<div class="ck-matblock">' +
       subHead('物资进场数据') +
-      '<div class="ck-filter ck-filter--mat">' +
+      '<div class="ck-filter ck-filter--mat" data-ck-scope="overview-mat">' +
       '<div class="ck-filter__row">' +
       matDateRange('结算日期') +
       orgTreeField('orgIn') + field('项目状态', '') +
       '</div><div class="ck-filter__row">' +
       field('项目类型', '') + field('项目业态', '') +
       '</div>' +
-      '<div class="ck-filter__more" ' + (CS.advanced ? '' : 'hidden') + '>' +
+      '<div class="ck-filter__more" ' + (advOpen('overview-mat') ? '' : 'hidden') + '>' +
       field('承包模式', '') + regionField('regionIn') +
       '</div>' +
-      advActions() +
+      advActions('overview-mat') +
       '</div>' +
       '<div class="dsc-chart" id="ckInData" style="height:340px"></div>' +
       '<div class="ck-legend">' +

@@ -815,7 +815,6 @@ select.dsc-field {
    与「可点区域补 tabindex/role + Enter/Space 激活」配套
    ============================================================ */
 .dsc-tabs__item:focus-visible,
-.ck-tab:focus-visible,
 .ck-link--adv:focus-visible,
 .dsc-colgear:focus-visible,
 .scr-seg__item:focus-visible,

@@ -1,6 +1,6 @@
 /* ============================================================
    指标明细列表 · 动态字段（指标 × 基本信息 / 指标信息）
-   字段清单逐状态导出自 Axure《局驾驶舱 › 核心数据》各指标页签的「设置列」面板：
+   字段清单逐状态导出自 Axure《局驾驶舱 › 核心数据》各指标状态的「设置列」面板：
      · 采购 / 物资：列表字段选择-采购+物资（15 个状态，逐个指标一套）
      · 资产：列表字段选择-资产（5 个状态）
    接口：
@@ -173,6 +173,8 @@
     },
     leadTime: {
       name: '采购时效',
+      /* 主指标列是「平均招采时效」（num），不是最后一个 pct（招采废标率） */
+      head: 'lead',
       info: [N('lead', '平均招采时效（天）', 1), C('online', '线上评标次数'), C('bid', '评标笔数'), P('onlineRate', '在线评标率（%）'),
         C('openBid', '使用公开招标方式招标笔数'), C('bidAll', '总招标次数'), P('openRate', '公开招标率（%）'),
         C('fail', '废标笔数'), P('failRate', '招采废标率（%）')],
@@ -339,7 +341,10 @@
   /* 明细行：单位 × 指标 → { name, 基本信息字段…, 指标信息字段… } */
   D.metricRows = function (units, key, valOf) {
     const spec = D.METRIC_COLS[key];
-    if (!spec) return [];
+    if (!spec) {
+      console.warn('[metric-cols] 未找到指标字段定义：' + key);
+      return [];
+    }
     return units.map(function (u) {
       const short = u.name || u;
       const base = D.reportUnitMetrics(short) || {};

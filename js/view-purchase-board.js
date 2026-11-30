@@ -6,17 +6,19 @@
   const UI = D.ckUI;
   const late = UI.late;
   const CARET = UI.CARET;
-  const section = UI.section, metricCards = UI.metricCards, metricTabs = UI.metricTabs;
+  const section = UI.section, metricCards = UI.metricCards;
   const detailListHead = UI.detailListHead;
-  const field = late('field'), advActions = late('advActions');
+  const field = late('field'), advActions = late('advActions'), advOpen = late('advOpen');
   const pageHead = late('pageHead'), scopePartialNote = late('scopePartialNote');
   const metricListTable = late('metricListTable'), metricColPicker = late('metricColPicker');
+  const scopeTotalName = late('scopeTotalName');
   const bindMetricTips = late('bindMetricTips'), commonAfter = late('commonAfter');
   const MONTHS = UI.MONTHS;
   /* 指标卡与报表总览共用 data.js 的局口径（BUREAU_KPI），避免同一指标两处各写一个数 */
   const B = D.REPORT_BUREAU;
   const METRICS = [
     { key: 'costDown', name: '采购成本降低率', value: B.cdSum, unit: '%', dec: 2, disp: String(B.cdSum),
+      totalCol: 'allRate',
       desc: '采购成本降低额 ÷ 不含税标准成本金额 × 100%', src: '招采系统 + 物资系统' },
     { key: 'benefit', name: '物资设备采购效益率', value: B.benefit, unit: '%', dec: 2,
       desc: '物资设备采购效益额 ÷ 物资设备采购金额 × 100%（效益额口径待确认 Q-07）', src: '物资系统' },
@@ -28,26 +30,26 @@
       desc: '厂家直采金额 ÷ 采购总金额 × 100%', src: '物资系统' },
     { key: 'plan', name: '采购计划执行率', value: B.plan, unit: '%', dec: 2,
       desc: '已执行采购计划数 ÷ 采购计划总数 × 100%', src: '物资系统' },
-    { key: 'leadTime', name: '采购时效', value: B.lead, unit: '天', dec: 1,
+    { key: 'leadTime', name: '采购时效', value: B.lead, unit: '天', dec: 1, totalCol: 'lead',
       desc: '招标开始至定标平均天数，按自然日均值', src: '招采系统' },
     /* key 与 metric-cols.js 的列定义保持一致（此前用 save，取不到列 → 明细只剩「排名 / 二级单位」） */
     { key: 'supplyChainDown', name: '降本金额占比', value: B.downPct, unit: '%', dec: 2,
       desc: '六项降本合计金额 ÷ 产值 × 100%（产值取数口径见 PRD Q-06）', src: '物资系统 + 财务' }
   ];
   /* 合计行的主指标列取局口径（与卡片、报表总览同源）；
-     其余比率列仍按各行均值，避免把「天」或占比直接求和 */
-  const TOTAL_OVERRIDE = {
-    costDown: { allRate: B.cdSum },
-    benefit: { rate: B.benefit },
-    central: { rate: B.central },
-    subCentral: { rate: B.subCentral },
-    direct: { rate: B.direct },
-    plan: { rate: B.plan },
-    leadTime: { lead: B.lead },
-    supplyChainDown: { rate: B.downPct }
-  };
+     其余比率列仍按各行均值，避免把「天」或占比直接求和。
+     由 METRICS 自动派生，新增指标不会漏掉覆盖值（默认列 key = rate）。 */
+  const TOTAL_OVERRIDE = METRICS.reduce(function (o, m) {
+    o[m.key] = {};
+    o[m.key][m.totalCol || 'rate'] = m.value;
+    return o;
+  }, {});
   function metricDef(key) {
     return METRICS.filter(function (m) { return m.key === key; })[0] || METRICS[0];
+  }
+  function trendOf(key) {
+    if (!TREND[key]) console.warn('[purchase-board] 缺少指标趋势序列：' + key);
+    return TREND[key] || TREND.costDown;
   }
 
   /* 趋势序列（截图实测 X 轴 2026年01月—09月） */
@@ -62,12 +64,11 @@
     supplyChainDown: [6.2, 6.8, 7.1, 7.6, 8.2, 5.9, 8.6, 9.5, 9.25]
   };
   function metricsView() {
-    const m = metricDef(CS.metric);
     return '<div class="ck-view ck-view--metrics">' +
       section('核心指标',
       metricCards(METRICS, 'data-ck-metric', CS.metric) +
 
-      '<div class="ck-filter ck-filter--panel">' +
+      '<div class="ck-filter ck-filter--panel" data-ck-scope="purchase-main">' +
       '<div class="ck-filter__row">' +
       '<div class="ck-filter__item"><span class="ck-filter__label">结算日期</span>' +
       '<span class="ck-grain" data-ck-grain="结算日期">' + esc(CS.settleGrain) + CARET + '</span>' +
@@ -76,13 +77,12 @@
       '</div><div class="ck-filter__row">' +
       field('项目业态', '') + field('项目类型', '') +
       '</div>' +
-      '<div class="ck-filter__more" ' + (CS.advanced ? '' : 'hidden') + '>' +
+      '<div class="ck-filter__more" ' + (advOpen('purchase-main') ? '' : 'hidden') + '>' +
       field('项目状态', '') + field('承包模式', '') + field('地区', '') +
       field('组织', '') + field('物料分类', '') +
       '</div>' +
-      advActions() + '</div>' +
+      advActions('purchase-main') + '</div>' +
 
-      metricTabs(METRICS, 'data-ck-tab', CS.metric) +
       '<div class="dsc-chart" id="ckTrend" style="height:280px"></div>' +
       detailListHead({ gear: 'data-pb-cols' }) +
       unitTable()) +
@@ -111,13 +111,15 @@
       return D.scope.level === 1 || (!!org2 && D.reportShortOf(r[0]) === org2);
     });
     const names = visible.map(function (r) { return D.reportShortOf(r[0]); });
-    const metric = CS.metric;                 // 指标页签（8 个指标各自一套字段，随页签切换）
+    const metric = CS.metric;                 // 当前指标（8 个指标各自一套字段，随指标卡切换）
     const rows = D.metricRows(names, metric, function (short) {
       const o = D.orgMap[short];
       return (o && o.kpi && o.kpi[metric] != null) ? o.kpi[metric] : null;
     });
     return metricListTable({ metric: metric, rows: rows, ds: 'purchase', page: 1, size: rows.length,
-      totalName: '全部 ' + rows.length + ' 个单位', totalOverride: TOTAL_OVERRIDE[metric] });
+      totalName: scopeTotalName(rows.length),
+      /* 局级视角合计主率值取局口径；受限视角只汇总本单位，不能把局值盖在单行上 */
+      totalOverride: D.scope.level === 1 ? TOTAL_OVERRIDE[metric] : null });
   }
 
   const PROC_KPIS = [
@@ -140,16 +142,16 @@
 
   function procSection() {
     return section('招采分析',
-      '<div class="ck-filter"><div class="ck-filter__row">' +
+      '<div class="ck-filter" data-ck-scope="purchase-proc"><div class="ck-filter__row">' +
       '<div class="ck-filter__item"><span class="ck-filter__label">招标开始日期</span>' +
       '<span class="ck-grain" data-ck-grain="招标开始日期">' + esc(CS.inGrain) + CARET + '</span>' +
       '<span class="ck-field ck-field--date">2025-06-01 ~ 2026-05-31</span></div>' +
       field('采购类别', '') + field('采购方式', '') + field('采购模式', '') +
       '</div>' +
-      '<div class="ck-filter__more"' + (CS.advanced ? '' : ' hidden') + '>' +
+      '<div class="ck-filter__more"' + (advOpen('purchase-proc') ? '' : ' hidden') + '>' +
       field('二级单位', '') + field('三级单位', '') + field('项目名称', '') +
       '</div>' +
-      advActions() + '</div>' +
+      advActions('purchase-proc') + '</div>' +
       '<div class="ck-prockpis">' + PROC_KPIS.map(function (k) {
         return '<div class="ck-prockpi">' +
           '<span class="ck-prockpi__icon"><svg viewBox="0 0 64 64" width="52" height="52" fill="none" ' +
@@ -174,17 +176,16 @@
   D.pages['purchase-board'] = function () {
     CS.view = 'metrics';
     return '<div class="dsc-page cockpit-page">' +
-      pageHead('采购管理看板', '核心指标：指标卡与页签联动，含指标明细表与招采分析') +
+      pageHead('采购管理看板', '核心指标：点击指标卡切换指标，含指标明细表与招采分析') +
       scopePartialNote('指标明细表已按组织权限过滤；顶部指标卡与招采分析为全局口径。') +
       metricsView() + '</div>';
   }
 
   function metricsAfter(root) {
     bindMetricTips(root, METRICS, 'data-ck-metric');
-    /* 指标卡点击 → 页签联动 */
+    /* 指标卡点击 → 当前指标 / 趋势 / 明细联动 */
     D.delegate(root, [
-      { sel: '[data-ck-metric]', fn: function (el) { CS.metric = el.getAttribute('data-ck-metric'); D.render(); } },
-      { sel: '[data-ck-tab]', fn: function (el) { CS.metric = el.getAttribute('data-ck-tab'); D.render(); } }
+      { sel: '[data-ck-metric]', fn: function (el) { CS.metric = el.getAttribute('data-ck-metric'); D.render(); } }
     ]);
 
     const m = metricDef(CS.metric);
@@ -192,7 +193,7 @@
     if (el) {
       D.lineChart(el, {
         categories: MONTHS,
-        series: [{ name: m.name, data: TREND[m.key] || TREND.costDown, color: '#D0021B' }]
+        series: [{ name: m.name, data: trendOf(m.key), color: '#D0021B' }]
       }, { height: 280, area: false, lineWidth: 1.8, dotR: 3.5, unit: m.unit, tipDigits: 2,
         dataLabels: true, labelDigits: 2, padL: 56 });
     }
@@ -217,8 +218,7 @@
     /* 指标明细表：设置列（齿轮）——真正改变表格字段，不只是弹提示 */
     D.delegate(root, [
       { sel: '[data-pb-cols]', fn: function () {
-        metricColPicker(CS.metric, METRICS.filter(function (x) { return x.key === CS.metric; })[0].name +
-          ' · 指标明细列表');
+        metricColPicker(CS.metric, metricDef(CS.metric).name + ' · 指标明细列表');
       } }
     ]);
   }

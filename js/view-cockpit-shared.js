@@ -1,6 +1,6 @@
 /* ============================================================
    局驾驶舱 / 四个看板共享基础片段
-   区块、副标题、指标卡、指标页签、指标明细表标题、筛选底栏
+   区块、副标题、指标卡、指标明细表标题、筛选底栏
    ============================================================ */
 window.APP = window.APP || {};
 (function (D) {
@@ -24,7 +24,8 @@ window.APP = window.APP || {};
     matLink: { month: '', org2: '', org3: '', org3Short: '' }, // 物资小类分析三级联动
     boardTab: 'project',
     boardTops: { project: 10, supplier: 10, material: 10 }, // 三个榜单各自 TOP 条数
-    advanced: false,
+    /* 每条筛选条各自的「展开更多条件」状态，key = 筛选条上的 data-ck-scope */
+    advScopes: {},
     sortKey: '', sortDir: 'asc'
   };
   D.cockpitState = CS;
@@ -59,13 +60,6 @@ window.APP = window.APP || {};
           disp: x.disp, value: x.value, dec: x.dec, unit: x.unit, name: x.name
         });
       }).join('') + '</div>';
-  }
-  /* 指标页签：与指标卡联动，采购 / 物资 / 资产看板共用 */
-  function metricTabs(list, attr, activeKey) {
-    return '<div class="ck-tabsrow">' + list.map(function (x) {
-      return '<div class="ck-tab' + (activeKey === x.key ? ' ck-tab--active' : '') +
-        '" ' + attr + '="' + esc(x.key) + '">' + esc(x.name) + '</div>';
-    }).join('') + '</div>';
   }
   /* 指标明细表标题 + 单位数 + 设置列齿轮（三看板共用） */
   function detailListHead(o) {
@@ -111,7 +105,6 @@ window.APP = window.APP || {};
     subHead: subHead,
     metricCard: metricCard,
     metricCards: metricCards,
-    metricTabs: metricTabs,
     detailListHead: detailListHead,
     filterFoot: filterFoot,
     setFilterMore: setFilterMore

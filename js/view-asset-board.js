@@ -7,11 +7,12 @@
   const late = UI.late;
   const CARET = UI.CARET;
   const section = UI.section, subHead = UI.subHead;
-  const metricCards = UI.metricCards, metricTabs = UI.metricTabs;
+  const metricCards = UI.metricCards;
   const detailListHead = UI.detailListHead, filterFoot = UI.filterFoot, setFilterMore = UI.setFilterMore;
   const field = late('field'), pageHead = late('pageHead'), scopePartialNote = late('scopePartialNote');
   const bindMetricTips = late('bindMetricTips'), metricColPicker = late('metricColPicker');
   const metricListTable = late('metricListTable'), commonAfter = late('commonAfter');
+  const scopeTotalName = late('scopeTotalName');
   /* ============================================================
      资产管理 › 资产管理看板
      内容基准：`资产管理看板.png`（源页面「核心数据 · 资产」，截图左下角的缩略框为 Axure 面板，忽略）
@@ -229,22 +230,31 @@
     });
   }
   /* 项目资产调拨：默认取局驾驶舱同源的 8 个二级单位；三级单位取各二级单位下的真实子组织。
-     金额沿用原 8 组样本，下钻时按父级金额拆分到子单位，保证子项之和 = 父级。 */
-  const AB_TRANSFER_ORGS = D.orgs.slice(0, 8).map(function (o) { return o.name; });
-  const AB_COMBO = {
-    cost: [14500, 12000, 9000, 7000, 6500, 6200, 6200, 5800],
-    out: [1200, 1200, 300, 200, 200, 200, 200, 500]
+     金额按单位名索引，不再依赖 D.orgs 的下标顺序；下钻时按父级金额拆分到子单位，
+     保证子项之和 = 父级。 */
+  const AB_TRANSFER_AMT = {
+    '一公司': { cost: 14500, out: 1200 },
+    '二公司': { cost: 12000, out: 1200 },
+    '三公司': { cost: 9000, out: 300 },
+    '四公司': { cost: 7000, out: 200 },
+    '土木公司': { cost: 6500, out: 200 },
+    '安装公司': { cost: 6200, out: 200 },
+    '西南公司': { cost: 6200, out: 200 },
+    '华南公司': { cost: 5800, out: 500 }
   };
+  const AB_TRANSFER_ORGS = Object.keys(AB_TRANSFER_AMT);
   function abTransferRows() {
     const parent = ASB.transferUnit;
     if (!parent) {
-      return AB_TRANSFER_ORGS.map(function (name, i) {
-        return { name: name, cost: AB_COMBO.cost[i], out: AB_COMBO.out[i] };
+      return AB_TRANSFER_ORGS.map(function (name) {
+        const amt = AB_TRANSFER_AMT[name];
+        return { name: name, cost: amt.cost, out: amt.out };
       });
     }
     const pi = AB_TRANSFER_ORGS.indexOf(parent);
-    const cost = pi >= 0 ? AB_COMBO.cost[pi] : 0;
-    const out = pi >= 0 ? AB_COMBO.out[pi] : 0;
+    const amt = AB_TRANSFER_AMT[parent] || { cost: 0, out: 0 };
+    const cost = amt.cost;
+    const out = amt.out;
     const children = D.subOrgsByParent[parent] || [];
     if (!children.length) return [{ name: parent, cost: cost, out: out }];
     const split = function (total, weights) {
@@ -307,8 +317,10 @@
     const rows = data.slice((ASB.page - 1) * ASB.size, (ASB.page - 1) * ASB.size + ASB.size);
     /* totalRows 传全量：合计行覆盖全部单位且跨页不变；率值按资产金额加权 */
     return metricListTable({ metric: metric, rows: rows, totalRows: data,
+      /* 5 个指标共用 3 套字段模型，但列设置按指标各自记忆 */
+      colsKey: 'metric-' + key,
       weightKey: metric === 'assetDepRate' ? 'origAmt' : 'totalAmt',
-      ds: 'asset', page: ASB.page, size: ASB.size, totalName: '全部 ' + all.length + ' 个单位' });
+      ds: 'asset', page: ASB.page, size: ASB.size, totalName: scopeTotalName(all.length) });
   }
 
   function assetBoardView() {
@@ -325,7 +337,7 @@
       ? '当前展示「' + esc(ASB.transferUnit) + '」的三级单位；点击上方「返回二级单位」'
       : '点击任一柱形查看该二级单位的三级单位';
     return '<div class="ck-view ck-view--metrics">' +
-      /* 核心指标：指标卡 / 页签 / 趋势 / 指标明细表统一放在一个区块内 */
+      /* 核心指标：指标卡 / 趋势 / 指标明细表统一放在一个区块内 */
       section('核心指标',
       /* 5 指标卡（与采购 / 物资看板同款：数值在上、名称在下） */
       metricCards(AB_IND, 'data-ab-metric', ASB.metric, 'ck-metrics--5') +
@@ -342,8 +354,7 @@
       field('地区', bc['地区'] || '') + field('物料分类', bc['物料分类'] || '') +
       '</div>' + abActions() + '</div>' +
 
-      /* 指标页签 + 红色趋势 */
-      metricTabs(AB_IND, 'data-ab-tab', ASB.metric) +
+      /* 指标趋势 */
       subHead(m.name + '随时间变化的趋势') +
       '<div class="dsc-chart" id="abTrend" style="height:280px"></div>' +
 
@@ -462,7 +473,6 @@
         setFilterMore(el, ASB.advanced);
       } },
       { sel: '[data-ab-metric]', fn: function (el) { ASB.metric = el.getAttribute('data-ab-metric'); D.render(); } },
-      { sel: '[data-ab-tab]', fn: function (el) { ASB.metric = el.getAttribute('data-ab-tab'); D.render(); } },
       { sel: '[data-ab-transfer-back]', fn: function () {
         ASB.transferUnit = '';
         D.render();
@@ -470,7 +480,8 @@
       } },
       { sel: '[data-ab-columns]', fn: function () {
         const k = AB_METRIC_MAP[ASB.metric] || 'assetTurnover';
-        metricColPicker(k, abMetric(ASB.metric).name + ' · 指标明细列表');
+        metricColPicker(k, abMetric(ASB.metric).name + ' · 指标明细列表',
+          null, 'metric-' + ASB.metric);
       } },
       /* 查询：顶部核心指标条件直接落到指标明细表 */
       { sel: '[data-ab-query]', fn: function (el) {
