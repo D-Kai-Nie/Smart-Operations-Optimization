@@ -136,7 +136,7 @@ prototype/
 bash ../_verify/run_tests.sh
 ```
 
-流水线包含：JS 语法检查（bun）→ **22 个**页面/权限场景、约 **2276 条**交互断言（无头 Edge；核心 `itest.js` + 9 个 `itest-page-*.js` 页面模块）→ **17 个**场景 × **1680 / 1360 两档**布局体检（横向溢出 / **纵向越界** / 空卡片 / 组件计数；F3 的 4 个页签各自体检，`?page=project&pjtab=material`）。
+流水线包含：JS 语法检查（bun）→ **22 个**页面/权限场景、约 **2280 条**交互断言（无头 Edge；核心 `itest.js` + 9 个 `itest-page-*.js` 页面模块）→ **17 个**场景 × **1680 / 1360 两档**布局体检（横向溢出 / **纵向越界** / 空卡片 / 组件计数；F3 的 4 个页签各自体检，`?page=project&pjtab=material`）。
 场景清单统一维护在 `../_verify/pages.sh`（`ITEST_PAGES` / `LAYOUT_PAGES` / `LAYOUT_WIDTHS`）；布局失败会计入最终失败数。
 断言脚本见 `../_verify/itest.js`、`../_verify/itest-page-*.js`、`../_verify/layout_check.js`、`../_verify/layout_report.py`。
 

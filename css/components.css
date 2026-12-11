@@ -645,11 +645,20 @@ select.dsc-field {
 .cockpit-rank3 .dsc-card { margin: 0; }
 
 /* 招采分析四阶段 */
-.cockpit-proc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2xl); }
-.cockpit-proc__col { position: relative; padding-left: var(--sp-lg); border-left: 2px solid var(--color-primary-light); }
-.cockpit-proc__kv { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--color-text-secondary); }
-.cockpit-proc__kv b { font-size: 18px; color: var(--color-primary); font-variant-numeric: tabular-nums; }
-.cockpit-proc__kv i { font-size: 12px; font-style: normal; font-weight: 400; color: var(--color-text-secondary); margin-left: 2px; }
+/* 项目驾驶舱 › 采购 › 采购过程：沿用采购管理看板招采阶段卡的蓝头卡样式 */
+.ck-stages.ck-stages--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pj-proc-stages { margin-top: var(--sp-md); }
+.pj-proc-stage .ck-stage__value { height: 42px; font-size: 22px; }
+.pj-proc-stage .ck-stage__value i { font-style: normal; font-size: 13px; font-weight: 400; color: #4A5568; margin-left: 3px; }
+.pj-proc-stage__caption { text-align: center; margin-top: 4px; padding-bottom: 8px; font-size: 12px; color: #8C93A0; }
+.pj-proc-stage .ck-stage__sub {
+  display: flex; align-items: baseline; justify-content: center; gap: 6px;
+  padding: 8px 10px 12px; border-top: 1px solid var(--color-divider);
+  font-size: 12px; color: var(--color-text-secondary);
+}
+.pj-proc-stage .ck-stage__sub > * { flex: 0 0 auto; white-space: nowrap; }
+.pj-proc-stage .ck-stage__sub b { font-size: 14px; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+.pj-proc-stage .ck-stage__sub i { font-style: normal; font-size: 11px; }
 
 @media (max-width: 1500px) {
   .cockpit-rank3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

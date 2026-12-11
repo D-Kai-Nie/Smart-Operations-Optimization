@@ -751,7 +751,7 @@
         /* 设置列：真正改变表格字段（原先只弹提示不改表） */
         const groups = D.projectShared.PJ_CONTRACT_GROUPS();
         D.openColPicker({ key: 'pj-contract', title: '合同明细分析',
-          all: groups[0].items.concat(groups[1].items), def: D.projectShared.PJ_CONTRACT_DEF, groups: groups, after: D.render });
+          all: groups[0].items.concat(groups[1].items), def: D.projectShared.PJ_CONTRACT_DEF(), groups: groups, after: D.render });
         return;
       }
       /* 各列表右上角齿轮：按 Axure 的「列表字段选择」面板给出该表字段 */
