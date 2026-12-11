@@ -7,7 +7,14 @@
   const section = S.section, subHead = S.subHead, stat = S.stat;
   const sel = S.sel, dateInputs = S.dateInputs, GRAIN_CARET = S.GRAIN_CARET, projMetrics = S.projMetrics;
   const P_COL = S.P_COL, P_NUM = S.P_NUM, P_DOC = S.P_DOC;
-  const STATUS_DIST = [['已完成', 4], ['已下达', 5], ['编制中', 2], ['已关闭', 1], ['待下达', 3], ['待审批', 2], ['已作废', 0]];
+  /* 项目采购计划状态仅保留四种；颜色取上方「采购金额构成」环图的蓝 / 橙 / 绿 / 红，
+     原 17 条按新状态归并：编制中 2、审批中 2、审批完成 12、变更中 1 */
+  const STATUS_DIST = [
+    ['编制中', 2, '#4285F4'],
+    ['审批中', 2, '#FB923C'],
+    ['审批完成', 12, '#34A853'],
+    ['变更中', 1, '#EA4335']
+  ];
 
   function procSection(p) {
     return section('招采分析',
@@ -33,10 +40,10 @@
       '    <div>' + subHead('项目采购计划物料分类分布') +
       '      <div class="dsc-chart" id="pjPlanMat" style="height:200px"></div></div>' +
       '  </div>' +
-      '  <div class="dsc-subhead u-mt-xl"><span class="dsc-subhead__title">采购发起 → 响应 → 评审 → 成交</span>' +
+      '  <div class="dsc-subhead u-mt-xl"><span class="dsc-subhead__title">采购过程</span>' +
       '    <span class="dsc-subhead__extra">本项目全过程</span></div>' +
       '  <div class="cockpit-proc">' + [
-        ['采购发起', [['招标笔数', 46, '笔'], ['计划金额', 1382.6, '万元']]],
+        ['采购发起', [['招标笔数', 46, '笔'], ['概算金额', 1382.6, '万元']]],
         ['采购响应', [['投标单位数', 132, '家'], ['响应率', 92.4, '%']]],
         ['采购评审', [['在线评标率', 96.8, '%'], ['平均评标时长', 6.2, '天']]],
         ['采购成交', [['成交笔数', 41, '笔'], ['平均招采时效', 25.1, '天']]]

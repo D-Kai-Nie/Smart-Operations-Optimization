@@ -189,7 +189,7 @@
         '<span class="pj-metric__name">' + esc(m.name) + '</span></div>' +
         '<div class="pj-metric__value">' + D.fmtNum(m.value, 2) + '<span>' + esc(m.unit) + '</span></div>' +
         (m.note ? '<div class="pj-metric__note">' + esc(m.note) + '</div>' : '') +
-        (m.company != null ? avg('25年公司均值', m.company) + avg('25年全局均值', m.global) : '') +
+        (m.company != null ? avg('2026年公司均值', m.company) + avg('2026年全局均值', m.global) : '') +
         '</div>';
     }).join('') + '</div>';
   }
@@ -601,9 +601,14 @@
       const el = root.querySelector('#' + id);
       if (!el) return;
       if (idx === 0) {
-        D.donutChart(el, D.projectShared.STATUS_DIST.filter(function (s) { return s[1] > 0; }).map(function (s, i) {
-          return { key: s[0], name: s[0], value: s[1], color: D.PALETTE[i % D.PALETTE.length] };
-        }), { height: 200, hole: 0.6, centerText: '计划条目', centerValue: '17', legend: true });
+        const statusRows = D.projectShared.STATUS_DIST.filter(function (s) { return s[1] > 0; });
+        D.donutChart(el, statusRows.map(function (s) {
+          return { key: s[0], name: s[0], value: s[1], color: s[2] };
+        }), {
+          height: 200, hole: 0.6, centerText: '计划条目',
+          centerValue: String(statusRows.reduce(function (a, s) { return a + s[1]; }, 0)),
+          legend: true
+        });
       } else {
         const rows = D.material.mid.map(function (m, i) { return { name: m, value: D.round(45.16 - i * 5.2, 2) }; });
         D.barChart(el, {
