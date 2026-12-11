@@ -626,12 +626,34 @@
       });
     }
 
+    const fulfillRateM = projMetrics(p).filter(function (m) { return m.name === '集中采购率'; })[0] || { value: 0 };
     [['pjBig', 1], ['pjMid', 2], ['pjSmall', 3]].forEach(function (pair) {
       const el = root.querySelector('#' + pair[0]);
       if (!el) return;
-      const rows = D.projectShared.pjFulfillMix(pair[1]);
-      D.hbarChart(el, rows.map(function (r) { return { name: r.name, value: r.amt }; }),
-        { rowH: 22, padL: 96, padR: 58, unit: ' 万元', digits: 0, nameMax: 9 });
+      const rows = D.projectShared.pjFulfillMix(pair[1], fulfillRateM.value);
+      const maxAmt = Math.max.apply(null, rows.map(function (r) { return r.amt; }).concat([1]));
+      const maxRate = Math.max.apply(null, rows.map(function (r) { return r.rate; }).concat([1]));
+      /* 大类横轴只用于图内识别，省略与图例重复的「结算」后缀；数据仍按完整分类名汇总 */
+      const catName = function (r) {
+        return pair[1] === 1 ? r.name.replace(/结算$/, '') : r.name;
+      };
+      D.barChart(el, {
+        categories: rows.map(catName),
+        series: [
+          { name: '集采金额', data: rows.map(function (r) { return r.amt; }),
+            color: '#2468F2', unit: '万元' },
+          { name: '集采率', data: rows.map(function (r) { return r.rate; }),
+            color: '#D0021B', type: 'line', axis: 'right', unit: '%' }
+        ]
+      }, {
+        height: 230, yDigits: 0, yUnit: '', yMax: Math.ceil(maxAmt * 1.8),
+        y2Max: maxRate, dataLabels: true, dataLabelUnit: false,
+        barLabelSize: 9, barLabelInside: true, labelColor: '#4A5568',
+        rDigits: 1, y2Unit: '%', y2Color: '#999',
+        lineLabels: true, lineLabelDigits: 1, lineLabelUnit: '%',
+        lineLabelColor: '#C0504D', lineLabelSize: 9, lineLabelOffset: -20,
+        rotateX: 28, padB: 86, padL: 62, padR: 54, padT: 46
+      });
     });
 
     /* 物资计划：物料小类计划占比（金额，万元） */

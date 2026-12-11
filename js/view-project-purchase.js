@@ -145,26 +145,54 @@
   }
 
   /* ---------- 履约分析 ---------- */
-  /* 集采情况按当前项目的合同物料分类汇总（类目为物料大类 / 中类 / 小类，
-     项目页不应出现其它单位的数据） */
-  function pjFulfillMix(level) {
-    const key = level === 1 ? 'matBig' : level === 2 ? 'matMid' : 'matSmall';
+  /* 物料大类改为与页头「采购金额构成」一致的五项结算分类：
+     合同行按合同类型归入五类，金额仍取当前项目合同金额。 */
+  const BUY_MIX_NAMES = ['专业分包结算', '物资结算', '劳务分包结算', '设备结算', '专业服务结算'];
+  const BUY_MIX_BY_TYPE = {
+    '专业分包合同': '专业分包结算',
+    '劳务分包合同': '劳务分包结算',
+    '物资采购合同': '物资结算', '物资租赁合同': '物资结算',
+    '调拨采购合同': '物资结算', '废旧物资销售合同': '物资结算',
+    '设备采购合同': '设备结算', '机械设备租赁合同': '设备结算',
+    '专业服务合同': '专业服务结算', '运输类合同': '专业服务结算'
+  };
+  /* 集采情况按当前项目的合同分类汇总（大类 = 五项采购金额构成；
+     中类 / 小类仍取合同物料分类，项目页不出现其它单位数据） */
+  function pjFulfillMix(level, baseRate) {
     const m = {};
-    PJ_PURCHASE_ROWS.forEach(function (r) {
-      const k = r[key];
-      if (k) m[k] = (m[k] || 0) + (r.amtTax || 0) / 1e4;
+    if (level === 1) {
+      BUY_MIX_NAMES.forEach(function (k) { m[k] = 0; });
+      PJ_PURCHASE_ROWS.forEach(function (r) {
+        const k = BUY_MIX_BY_TYPE[r.type] || '物资结算';
+        m[k] += (r.amtTax || 0) / 1e4;
+      });
+    } else {
+      const key = level === 2 ? 'matMid' : 'matSmall';
+      PJ_PURCHASE_ROWS.forEach(function (r) {
+        const k = r[key];
+        if (k) m[k] = (m[k] || 0) + (r.amtTax || 0) / 1e4;
+      });
+    }
+    const base = baseRate == null ? 0 : baseRate;
+    const names = level === 1 ? BUY_MIX_NAMES.slice() : Object.keys(m).sort(function (a, b) {
+      return m[b] - m[a];
+    }).slice(0, 8);
+    return names.map(function (k, i) {
+      /* 分类集采率围绕项目整体集采率小幅波动：名称长度 + 序号决定确定性扰动，避免出现规律性锯齿 */
+      const wob = (((i * 13 + k.length * 7 + level * 5) % 13) - 6) * 0.35;
+      const slope = (i - 2) * 0.25;
+      const rate = D.round(Math.max(0, Math.min(100, base + wob + slope)), 1);
+      return { name: k, amt: D.round(m[k], 2), rate: rate };
     });
-    return Object.keys(m).map(function (k) { return { name: k, amt: D.round(m[k], 2) }; })
-      .sort(function (a, b) { return b.amt - a.amt; }).slice(0, 8);
   }
   function fulfillSection(p) {
     const rows = D.genSettlePriceRows();
     const rateM = projMetrics(p).filter(function (m) { return m.name === '集中采购率'; })[0] || { value: 0 };
     const rate = rateM.value;
     const central = D.round(p.purchase * rate / 100, 2);
-    const contractAmt = D.round(PJ_PURCHASE_ROWS.reduce(function (a, r) {
-      return a + (r.amtTax || 0);
-    }, 0) / 1e4, 2);
+    const fulfillLegend = '<div class="ck-legend">' +
+      '<span><i style="background:#2468F2"></i>集采金额（万元）</span>' +
+      '<span><i class="ck-legend__line ck-legend__line--red"></i>集采率（%）</span></div>';
     return section('履约分析',
       '<div class="dsc-card u-mb-lg"><div class="dsc-card__body">' +
       '  <div class="dsc-filter-inline u-mb-lg">' +
@@ -177,9 +205,9 @@
       '    <div class="dsc-filter-inline__item"><span class="dsc-filter-inline__label">物料小分类</span>' +
       sel('物料小分类', D.material.small) + '</div>' +
       '  </div>' +
-      '  <div class="project-cockpit-page__kpis">' +
+      '  <div class="project-cockpit-page__kpis project-cockpit-page__kpis--3">' +
       stat('总采购金额', p.purchase, '万元') + stat('集中采购金额', central, '万元') +
-      stat('采购签约金额', contractAmt, '万元') + stat('集中采购率', rate, '%') +
+      stat('集中采购率', rate, '%') +
       '  </div>' +
       '</div></div>' +
       '<div class="cockpit-rank3">' +
@@ -187,16 +215,19 @@
       '<div class="dsc-split dsc-split--2 u-mb-lg">' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
       '    <div class="dsc-card__title">物料大分类履约集采情况</div></div>' +
-      '    <div class="dsc-card__body"><div class="dsc-chart" id="pjBig" style="height:200px"></div></div></div>' +
+      '    <div class="dsc-card__body"><div class="dsc-chart" id="pjBig" style="height:230px"></div>' +
+      fulfillLegend + '</div></div>' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
       '    <div class="dsc-card__title">物料中分类履约集采情况</div></div>' +
-      '    <div class="dsc-card__body"><div class="dsc-chart" id="pjMid" style="height:200px"></div></div></div>' +
+      '    <div class="dsc-card__body"><div class="dsc-chart" id="pjMid" style="height:230px"></div>' +
+      fulfillLegend + '</div></div>' +
       '</div>' +
       '<div class="dsc-split dsc-split--2">' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
       '    <div class="dsc-card__title">物料小分类履约集采情况</div>' +
       '    <div class="dsc-card__extra">TOP 10</div></div>' +
-      '    <div class="dsc-card__body"><div class="dsc-chart" id="pjSmall" style="height:200px"></div></div></div>' +
+      '    <div class="dsc-card__body"><div class="dsc-chart" id="pjSmall" style="height:230px"></div>' +
+      fulfillLegend + '</div></div>' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
       '    <div class="dsc-card__title">项目核心物料结算平均价格</div></div>' +
       '    <div class="dsc-card__body">' +
