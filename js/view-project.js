@@ -215,7 +215,11 @@
     '处理日期': 'date', '退货日期': 'date', '结算日期': 'date', '合同签订日期': 'date',
     '调拨申请时间': 'applyDate', '调拨完成时间': 'transferDate', '处置日期': 'disposeDate',
     '是否办理总结算': 'isFinalSettle', '其他采购属性': 'otherAttr', '达处置条件': 'condition',
-    '局评价等级': 'grade', '保管人': 'keeperUser', '是否处置': 'disposed'
+    '局评价等级': 'grade', '保管人': 'keeperUser', '是否处置': 'disposed',
+    /* 月度 / 日常需用计划的查询条件 → 行字段 */
+    '物料分类': 'matSmall', '月度需用计划号': 'planCode', '需用计划号': 'planCode',
+    '物料主数据编码': 'matCode', '物料描述': 'matDesc', '项目名称': 'project',
+    '编制人': 'maker', '计划编制人': 'maker', '编制日期': 'madeDate', '审批通过日期': 'approveDate'
   };
   function pjRowKey(listKey, label) {
     const def = PJ_LISTS[listKey];
@@ -230,6 +234,37 @@
   function pjMatchRow(row, conds, listKey) {
     return Object.keys(conds).every(function (label) {
       const want = String(conds[label]);
+      /* 物料分类：树多选，值可能是大类 / 中类 / 小类任意层级（逗号分隔），逐项命中任一物料字段 */
+      if (label === '物料分类') {
+        const vals = want.split(',').filter(Boolean);
+        const tree = D.material.tree || [];
+        return !vals.length || vals.some(function (v) {
+          /* 勾选父级时连同其下所有中 / 小类一起命中，符合树形筛选直觉 */
+          if (v.slice(0, 2) === 'b:') {
+            const name = v.slice(2);
+            if (String(row.matBig || '') === name) return true;
+            const big = tree.filter(function (n) { return n.label === name; })[0];
+            return !!big && (big.children || []).some(function (mid) {
+              return String(row.matMid || '') === mid.label ||
+                (mid.children || []).some(function (s) { return String(row.matSmall || '') === s.label; });
+            });
+          }
+          if (v.slice(0, 2) === 'm:') {
+            const parts = v.slice(2).split('/');
+            const midName = parts.pop(), bigName = parts.join('/');
+            if (String(row.matMid || '') === midName) return true;
+            const big = tree.filter(function (n) { return n.label === bigName; })[0];
+            const mid = big && (big.children || []).filter(function (m) { return m.label === midName; })[0];
+            return !!mid && (mid.children || []).some(function (s) {
+              return String(row.matSmall || '') === s.label;
+            });
+          }
+          if (v.slice(0, 2) === 's:') return String(row.matSmall || '') === v.slice(2);
+          return [row.matBig, row.matMid, row.matSmall].some(function (x) {
+            return String(x || '').indexOf(v) >= 0;
+          });
+        });
+      }
       const key = pjRowKey(listKey, label);
       if (key && row[key] != null) return String(row[key]).indexOf(want) >= 0;
       /* 预设日期区间（如 2026-01 ~ 2026-09）：匹配行内任意 ISO 日期字段 */
@@ -340,6 +375,14 @@
      不再让用户选到其它单位 / 项目（即使选了也必然 0 条） */
   let PJ_SCOPE_PROJECT = null;
   function pjCkField(label, value, options) {
+    /* 物料分类：大类 → 中类 → 小类树状多选（项目驾驶舱统一条件） */
+    if (label === '物料分类') {
+      const vals = typeof value === 'string' ? value.split(',').filter(Boolean) : (value || []);
+      return '<div class="ck-filter__item ck-filter__item--tree" data-ck-field="物料分类" data-ck-multi="1">' +
+        '<span class="ck-filter__label">物料分类</span>' +
+        D.multiselect({ name: '物料分类', tree: true, options: D.material.tree, value: vals,
+          ph: '请选择物料分类' }) + '</div>';
+    }
     const p = PJ_SCOPE_PROJECT;
     if (!p) return D.ckField(label, value, options);
     const unit = p.subOrg || p.org;
@@ -358,6 +401,12 @@
       } else if (label === '调出项目' || label === '调入项目' || label === '项目名称') {
         list = [p.name];
       }
+    }
+    /* 日期类查询条件统一用日期控件（月度计划的编制日期 / 日常计划的审批通过日期等） */
+    if (!list && /日期$/.test(label)) {
+      return '<div class="ck-filter__item"><span class="ck-filter__label">' + esc(label) + '</span>' +
+        '<input class="ck-field" type="date" data-ck-field="' + esc(label) + '" value="' +
+        esc(value || '') + '"/></div>';
     }
     if (!list) return D.ckField(label, value, options);
     return '<div class="ck-filter__item"><span class="ck-filter__label">' + esc(label) + '</span>' +
@@ -694,13 +743,26 @@
       units: planAll.map(function (r) { return D.material.unitOf(r.name); })
     });
     pjShareChart(root.querySelector('#pjAcceptDist'), D.projectShared.pjAcceptDist(), '验收单数量', '笔');
-    /* 物资使用：物料中类 / 小类领用金额（横向条形） */
-    [['pjPickMid', 'matMid'], ['pjPickSmall', 'matSmall']].forEach(function (pair) {
-      const el = root.querySelector('#' + pair[0]);
+    /* 物资使用：领用（全宽）+ 退货 / 盘点 / 调拨 / 闲置废旧（2×2），
+       统一数量柱 + 占比折线；占比按该口径全部小类计算，不按 TOP N 重新归一 */
+    const pjUsageTotal = function (rows) {
+      return rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
+    };
+    const pickAll = D.projectShared.pjUsageDist('pick');
+    pjShareChart(root.querySelector('#pjPickSmall'), pickAll.slice(0, 8), '领用金额', '万元',
+      { total: pjUsageTotal(pickAll) });
+    [['pjReturnDist', 'ret', '退货金额', '元'],
+      ['pjInvDist', 'inv', '盘点数量', ''],
+      ['pjTransferDist', 'transfer', '调拨金额', '万元'],
+      ['pjScrapDist', 'scrap', '处置金额', '万元']].forEach(function (x) {
+      const el = root.querySelector('#' + x[0]);
       if (!el) return;
-      const rows = D.projectShared.pjPickDist(pair[1]);
-      D.hbarChart(el, rows.map(function (r) { return { name: r.name, value: r.value }; }),
-        { rowH: 22, padL: 100, padR: 60, unit: ' 万元', digits: 0, nameMax: 10 });
+      const all = D.projectShared.pjUsageDist(x[1]);
+      const rows = all.slice(0, 6);
+      pjShareChart(el, rows, x[2], x[3], {
+        total: pjUsageTotal(all),
+        units: x[3] ? null : rows.map(function (r) { return r.unit; })
+      });
     });
 
     /* 分供商页签：履约分布（按分供商分类） */
@@ -742,7 +804,11 @@
         return;
       }
       const pk = t.closest('[data-pk]');
-      if (pk) { PS.planKind = pk.getAttribute('data-pk'); pjPageOf('pj-plan').page = 1; D.render(); return; }
+      if (pk) {
+        PS.planKind = pk.getAttribute('data-pk');
+        pjPageOf('pj-plan-month').page = 1; pjPageOf('pj-plan-day').page = 1;
+        D.render(); return;
+      }
       /* 资产调拨 / 资产处置：同一区块内切换一张表（Axure 是页签 + 宽表） */
       const pdoc = t.closest('[data-pdoc]');
       if (pdoc) {
@@ -758,7 +824,12 @@
         if (box && key) {
           const conds = {};
           box.querySelectorAll('[data-ck-field]').forEach(function (f) {
-            const v = (f.value || '').trim();
+            let v = (f.value || '').trim();
+            /* 树多选没有原生 value，读取勾选项（值为 b:/m:/s: 编码） */
+            if (!v && f.hasAttribute('data-ck-multi')) {
+              v = Array.prototype.filter.call(f.querySelectorAll('input[type=checkbox]'),
+                function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',');
+            }
             if (v) conds[f.getAttribute('data-ck-field')] = v;
           });
           PJ_FILTERS[key] = conds;

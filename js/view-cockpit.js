@@ -61,7 +61,9 @@
       case '采购模式': return ['集中采购', '分散采购', '厂家直采'];
       case '统计月份': return ['2026-01', '2026-02', '2026-03', '2026-04'];
       /* 项目驾驶舱各列表的查询条件（Axure《项目驾驶舱》筛选条） */
-      case '计划月份': case '结算月份': return D.months12;
+      /* 需用计划参考图为 2026-12，计划月份选项补到年底；结算月份仍沿用原 12 个月 */
+      case '计划月份': return D.months12.concat(['2026-10', '2026-11', '2026-12']);
+      case '结算月份': return D.months12;
       case '物料大类': return D.material.big;
       case '物料中类': return D.material.mid;
       case '物料编码': return ['WL100000', 'WL100137', 'WL100274', 'WL100411'];

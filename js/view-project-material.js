@@ -6,25 +6,50 @@
   const PS = S.PS, PJ_ROWS = S.PJ_ROWS;
   const section = S.section, subHead = S.subHead;
   const pjFilter = S.pjFilter, pjListBlock = S.pjListBlock, pjPager = S.pjPager;
-  const pjScopeRows = S.pjScopeRows, pjFilterRows = S.pjFilterRows, pjPageRows = S.pjPageRows, pjAggTop = S.pjAggTop;
+  const pjScopeRows = S.pjScopeRows, pjFilterRows = S.pjFilterRows, pjPageRows = S.pjPageRows;
   const P_COL = S.P_COL, P_NUM = S.P_NUM, P_DOC = S.P_DOC;
-  const PJ_PLAN_COLS = [
+  /* 月度需用计划：字段与《月度计划页面.png》逐项对齐；旧的大 / 中类等字段保留在设置列中可选 */
+  const PJ_PLAN_MONTH_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('planCode', '计划单号', 150, { sticky2: true, link: true }),
     P_COL('planMonth', '计划月份', 110),
-    P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 120), P_COL('matSmall', '物料小类', 120),
-    P_COL('matCode', '物料编码', 140), P_COL('matDesc', '物料描述', 170), P_COL('unit', '计量单位', 90),
-    P_NUM('qty', '计划数量', 110), P_NUM('checkQty', '盘点数量', 110),
-    P_COL('autoPlan', '是否生成日常计划', 150),
-    P_COL('part', '计划使用部位', 130), P_COL('pickUnit', '领用单位', 130),
-    P_COL('madeDate', '编制日期', 120), P_COL('maker', '编制人', 100),
+    P_COL('project', '项目名称', 210),
+    P_COL('matSmall', '物料分类', 140),
+    P_COL('matDesc', '物料描述', 190),
+    P_COL('unit', '单位', 90),
+    P_NUM('qty', '计划数量', 110),
+    P_COL('madeDate', '编制日期', 120),
+    P_COL('maker', '编制人', 100),
+    P_COL('planCode', '月度需用计划号', 170, { link: true }),
+    P_NUM('checkQty', '盘点数量', 110),
+    P_COL('part', '计划使用部位', 130),
+    P_COL('pickUnit', '领用单位', 130),
+    P_COL('remark', '备注', 160),
+    /* 以下字段只作为「设置列」的可选项，默认不展示 */
+    P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 120),
+    P_COL('matCode', '物料编码', 140), P_COL('autoPlan', '是否生成日常计划', 150),
     P_COL('needDate', '需用时间', 120), P_COL('status', '状态', 100),
-    P_COL('quoted', '是否引用', 100, { render: function (v) {
-      return '<span class="dsc-table__link" data-plan-ref>' + esc(v) + '</span>';
-    } })
+    P_COL('quoted', '是否引用', 100)
   ];
-  const PJ_PLAN_DEF = ['idx', 'planCode', 'planMonth', 'matBig', 'matMid', 'matSmall', 'matCode', 'matDesc',
-    'unit', 'qty', 'checkQty', 'autoPlan', 'part', 'pickUnit', 'madeDate', 'maker', 'needDate', 'status', 'quoted'];
+  const PJ_PLAN_MONTH_DEF = ['idx', 'planMonth', 'project', 'matSmall', 'matDesc', 'unit', 'qty',
+    'madeDate', 'maker', 'planCode', 'checkQty', 'part', 'pickUnit', 'remark'];
+
+  /* 日常需用计划：字段与《日常计划页面.png》对齐，物料编码并入「物料编码与描述」两行展示 */
+  const PJ_PLAN_DAY_COLS = [
+    P_COL('idx', '序号', 56, { sticky: true }),
+    P_COL('matDesc', '物料编码与描述', 260, { render: function (v, r) {
+      return '<div class="pj-plan-mat"><span>' + esc(v || '') + '</span>' +
+        '<em>' + esc(r.matCode || '') + '</em></div>';
+    } }),
+    P_COL('unit', '单位', 90),
+    P_NUM('qty', '申请数量', 110),
+    P_COL('planCode', '需用计划号', 170, { link: true }),
+    P_COL('planMonth', '计划月份', 110),
+    P_COL('approveDate', '审批通过时间', 160),
+    P_COL('maker', '计划编制人', 110),
+    P_COL('empNo', '工号', 100)
+  ];
+  const PJ_PLAN_DAY_DEF = ['idx', 'matDesc', 'unit', 'qty', 'planCode', 'planMonth',
+    'approveDate', 'maker', 'empNo'];
 
   /* 收验货 / 收料 / 领料 / 退货台账 */
   const PJ_ACCEPT_COLS = [
@@ -182,29 +207,55 @@
     return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
       .sort(function (a, b) { return b.value - a.value; });
   }
-  /* 物资使用：按物料中类 / 小类汇总领用金额（万元） */
-  function pjPickDist(key) {
-    const rows = D.genPickRows();
-    const m = {};
-    rows.forEach(function (r) {
-      const k = r[key];
+  /* 物资使用：领用 / 退货 / 盘点 / 调拨 / 闲置废旧 五张统计图共用的小类汇总。
+     金额类统一万元，盘点取数量并逐柱带各自计量单位；源行与下方对应列表同源。 */
+  let PJ_USAGE_ROWS = {};
+  const PJ_USAGE_METRIC = {
+    pick: { key: 'amtTax', scale: 1e4, unit: '万元' },
+    /* 退货金额量级只有千元，按元展示，避免万元口径全被四舍五入成 0 */
+    ret: { key: 'returnAmt', scale: 1, unit: '元' },
+    inv: { key: 'bookQty', scale: 1, unit: '' },
+    transfer: { key: 'amtNoTax', scale: 1e4, unit: '万元' },
+    scrap: { key: 'amt', scale: 1e4, unit: '万元' }
+  };
+  function pjUsageDist(kind) {
+    const src = PJ_USAGE_ROWS[kind] || [];
+    const cfg = PJ_USAGE_METRIC[kind] || PJ_USAGE_METRIC.pick;
+    const m = {}, units = {};
+    src.forEach(function (r) {
+      const k = r.matSmall;
       if (!k) return;
-      m[k] = (m[k] || 0) + (r.amtTax || 0);
+      m[k] = (m[k] || 0) + (r[cfg.key] || 0);
+      units[k] = cfg.unit || r.unit || D.material.unitOf(k);
     });
-    return Object.keys(m).map(function (k) { return { name: k, value: D.round(m[k] / 1e4, 2) }; })
-      .sort(function (a, b) { return b.value - a.value; }).slice(0, 8);
+    return Object.keys(m).map(function (k) {
+      return { name: k, value: D.round(m[k] / cfg.scale, 2), unit: units[k] };
+    }).sort(function (a, b) { return b.value - a.value; });
   }
 
   function materialTab(p) {
+    /* 月度 / 日常计划的字段与查询条件不同：分别用独立 key 记住列设置、分页与筛选 */
+    const isMonth = PS.planKind === 'month';
+    const planKey = isMonth ? 'pj-plan-month' : 'pj-plan-day';
+    const planAllCols = isMonth ? PJ_PLAN_MONTH_COLS : PJ_PLAN_DAY_COLS;
+    const planDef = isMonth ? PJ_PLAN_MONTH_DEF : PJ_PLAN_DAY_DEF;
+    const planFields = isMonth
+      ? [[['计划月份'], ['物料分类'], ['物料描述'], ['月度需用计划号']],
+        [['编制人'], ['编制日期'], ['项目名称']]]
+      : [[['计划月份'], ['物料分类'], ['需用计划号'], ['物料描述']],
+        [['物料主数据编码'], ['计划编制人'], ['审批通过日期'], ['项目名称']]];
     /* 列表数据统一按当前项目收口（组织 / 项目字段改写，见 pjScopeRows） */
     const plansAll = pjScopeRows(D.genPlanRows(PS.planKind), p);
-    PJ_ROWS['pj-plan'] = plansAll;
-    const plans = pjFilterRows('pj-plan', plansAll);
-    const planView = pjPageRows('pj-plan', plans);
-    const planCols = D.colsOf('pj-plan', PJ_PLAN_COLS, PJ_PLAN_DEF);
+    PJ_ROWS[planKey] = plansAll;
+    const plans = pjFilterRows(planKey, plansAll);
+    const planView = pjPageRows(planKey, plans);
+    const planCols = D.colsOf(planKey, planAllCols, planDef);
     const pickRows = pjScopeRows(D.genPickRows(), p), returnRows = D.genReturnRows(),
       invRows = pjScopeRows(D.genInventoryRows(), p), transferRows = pjScopeRows(D.genTransferRows(), p),
       scrapRows = D.genScrapRows();
+    /* 图表与列表同源，避免图表另取一套未按项目收口的数据 */
+    PJ_USAGE_ROWS = { pick: pickRows, ret: returnRows, inv: invRows,
+      transfer: transferRows, scrap: scrapRows };
     /* 区块名与 Axure《项目驾驶舱 › 物资页签》的区块标题（fs=20）逐字对齐：
        物资计划情况 → 物资验收情况 → 物资使用情况 → 项目结算情况 */
     return section('物资计划情况',
@@ -215,10 +266,7 @@
       '<div class="ck-legend">' +
       '<span><i style="background:#2468F2"></i>计划数量</span>' +
       '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
-      pjFilter([['计划月份'], ['物料大类'], ['物料中类'], ['物料小类']],
-        [['月度需用计划号'], ['物料描述'], ['计划使用部位'], ['领用单位'], ['领料单号'], ['编制人'],
-          ['一级库'], ['项目名称']],
-        undefined, 'pj-plan') +
+      pjFilter(planFields[0], planFields[1], undefined, planKey) +
       '<div class="dsc-card u-mb-lg">' +
       '<div class="dsc-card__header"><div class="dsc-card__title">需用计划列表</div>' +
       '<div class="dsc-card__extra"><span class="dsc-tabs dsc-tabs--pill" style="margin:0" data-plankind>' +
@@ -226,11 +274,12 @@
         return '<div class="dsc-tabs__item' + (PS.planKind === k[0] ? ' dsc-tabs__item--active' : '') +
           '" data-pk="' + k[0] + '">' + k[1] + '</div>';
       }).join('') + '</span>' +
-      D.colGear('data-pj-cols="pj-plan"', '设置列：需用计划列表（Axure 列表字段选择-物资页签）') + '</div></div>' +
+      D.colGear('data-pj-cols="' + planKey + '"',
+        '设置列：' + (isMonth ? '月度' : '日常') + '需用计划列表（字段选择）') + '</div></div>' +
       D.table({
         cols: planCols,
         rows: planView.rows.map(function (r, i) { return Object.assign({ idx: planView.start + i + 1 }, r); }),
-        maxHeight: 420, foot: pjPager('pj-plan', planView)
+        maxHeight: 420, foot: pjPager(planKey, planView)
       }) + (plans.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>') +
       '</div>') +
       section('物资验收情况',
@@ -244,53 +293,61 @@
         pjListBlock({ title: '物资验收列表', key: 'pj-accept', rows: pjScopeRows(D.genAcceptRows(), p), last: true,
           tip: '收验货 → 收料单据链路',
           fields: [['结算月份'], ['结算周期'], ['结算明细类型'], ['分供商名称']],
-          more: [['物料大类'], ['物料中类'], ['物料小类'], ['一级库'], ['责任人'], ['是否对账']] })) +
+          more: [['物料分类'], ['责任人'], ['是否对账']] })) +
       section('物资使用情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">物料领用金额分布</div>' +
-        '<div class="dsc-card__extra">按物料中类 / 小类 · 领用金额（万元）</div></div>' +
-        '<div class="dsc-split dsc-split--2">' +
-        '<div class="dsc-card__body">' + subHead('物料中类领用金额') +
-        '<div class="dsc-chart" id="pjPickMid" style="height:220px"></div></div>' +
-        '<div class="dsc-card__body">' + subHead('物料小类领用金额') +
-        '<div class="dsc-chart" id="pjPickSmall" style="height:220px"></div></div></div></div>' +
+        '<div class="dsc-card__extra">按物料小类 · 金额（万元）</div></div>' +
+        '<div class="dsc-card__body"><div class="dsc-chart" id="pjPickSmall" style="height:230px"></div>' +
+        '<div class="ck-legend">' +
+        '<span><i style="background:#2468F2"></i>领用金额（万元）</span>' +
+        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
+        '<div class="dsc-split dsc-split--2 u-mb-lg pj-usage-grid">' +
+        [['pjReturnDist', '物资退货金额分布', '退货金额（元）'],
+          ['pjInvDist', '物资盘点数量分布', '盘点数量'],
+          ['pjTransferDist', '物资调拨金额分布', '调拨金额（万元）'],
+          ['pjScrapDist', '闲置废旧物资处置金额分布', '处置金额（万元）']].map(function (x) {
+          return '<div class="dsc-card"><div class="dsc-card__header">' +
+            '<div class="dsc-card__title">' + x[1] + '</div>' +
+            '<div class="dsc-card__extra">按物料小类</div></div>' +
+            '<div class="dsc-card__body"><div class="dsc-chart" id="' + x[0] + '" style="height:230px"></div>' +
+            '<div class="ck-legend">' +
+            '<span><i style="background:#2468F2"></i>' + x[2] + '</span>' +
+            '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>';
+        }).join('') + '</div>' +
         pjListBlock({ title: '物资领料列表', key: 'pj-pick', rows: pickRows,
           tip: '点击领料单号查看关联对账单',
-          fields: [['领料单号'], ['领用单位'], ['物料大类'], ['物料中类'], ['物料小类']],
-          more: [['一级库'], ['使用部位'], ['责任人'], ['对账单号']],
-          rank: { title: '领用单位数量排名TOP8', rows: pjAggTop(pickRows, 'qty', 8, 'pickUnit'), unit: '', digits: 0 } }) +
+          fields: [['领料单号'], ['领用单位'], ['物料分类']],
+          more: [['使用部位'], ['责任人'], ['对账单号']] }) +
         pjListBlock({ title: '物资退货列表', key: 'pj-return', rows: returnRows,
           tip: '点击退货单号 / 是否结算查看关联结算单',
-          fields: [['退货单号'], ['退货类型'], ['物料大类'], ['物料小类']],
-          more: [['收货单号'], ['物料中类'], ['分供商名称'], ['合同'], ['结算单'], ['退货日期']] }) +
+          fields: [['退货单号'], ['退货类型'], ['物料分类']],
+          more: [['收货单号'], ['分供商名称'], ['合同'], ['结算单'], ['退货日期']] }) +
         pjListBlock({ title: '物资盘点列表', key: 'pj-inv', rows: invRows,
           tip: '点击盘点方案编号查看盘点单',
-          rank: { title: '库房盘点数量TOP8', rows: pjAggTop(invRows, 'bookQty', 8, 'warehouse'), unit: '', digits: 0 },
-          fields: [['盘点单号'], ['实施单位'], ['盘点类型'], ['物料大类'], ['物料小类']],
-          more: [['盘点范围'], ['物料中类'], ['供应商'], ['库房名称'], ['合同'], ['订单编号'], ['发货单号'],
+          fields: [['盘点单号'], ['实施单位'], ['盘点类型'], ['物料分类']],
+          more: [['盘点范围'], ['供应商'], ['库房名称'], ['合同'], ['订单编号'], ['发货单号'],
             ['收料单号'], ['领料单号']] }) +
         pjListBlock({ title: '物资调拨台账', key: 'pj-transfer', rows: transferRows,
           tip: '调入 / 调出双视角',
-          rank: { title: '调出单位申请数量TOP8', rows: pjAggTop(transferRows, 'applyQty', 8, 'outOrg'), unit: '', digits: 0 },
-          fields: [['调拨单号'], ['调拨类型'], ['调出公司'], ['调入公司'], ['物料小类']],
+          fields: [['调拨单号'], ['调拨类型'], ['调出公司'], ['调入公司'], ['物料分类']],
           more: [['调出项目'], ['调入项目'], ['调出项目实施单位'], ['调入项目实施单位'],
-            ['物料大类'], ['物料中类'], ['物料描述'], ['发起单位类型']] }) +
+            ['物料描述'], ['发起单位类型']] }) +
         pjListBlock({ title: '闲置废旧物资处理台账', key: 'pj-scrap', rows: scrapRows, last: true,
           tip: '处理方式：销售 / 销毁',
           fields: [['处理方案编号'], ['处理方式'], ['收购方'], ['废宝类型']],
-          more: [['处理记录编号'], ['处理人'], ['供应商'], ['物料大类'], ['物料中类'], ['物料小类'],
-            ['处理日期']] })) +
+          more: [['处理记录编号'], ['处理人'], ['供应商'], ['物料分类'], ['处理日期']] })) +
       section('项目结算情况',
         pjListBlock({ title: '项目结算明细列表', key: 'pj-settle', rows: pjScopeRows(D.genSettleRows(30), p), last: true,
-          tip: '物料大类 → 中类 → 小类三级可下钻',
-          fields: [['结算单'], ['供应商'], ['物料大类'], ['物料小类']],
-          more: [['合同'], ['物料中类'], ['合同签订日期'], ['结算日期'], ['是否办理总结算'], ['结算单状态']],
+          fields: [['结算单'], ['供应商'], ['物料分类']],
+          more: [['合同'], ['合同签订日期'], ['结算日期'], ['是否办理总结算'], ['结算单状态']],
           height: 420 }));
   }
 
   /* 分供商页签：KPI / TOP10 / 中标签约转化 / 履约分布 / 资源履约质量表（对齐 Axure） */
 
-  D.projectLists['pj-plan'] = { cols: PJ_PLAN_COLS, def: PJ_PLAN_DEF, title: '需用计划列表' };
+  D.projectLists['pj-plan-month'] = { cols: PJ_PLAN_MONTH_COLS, def: PJ_PLAN_MONTH_DEF, title: '月度需用计划列表' };
+  D.projectLists['pj-plan-day'] = { cols: PJ_PLAN_DAY_COLS, def: PJ_PLAN_DAY_DEF, title: '日常需用计划列表' };
   D.projectLists['pj-accept'] = { cols: PJ_ACCEPT_COLS, def: PJ_ACCEPT_DEF, title: '物资验收列表' };
   D.projectLists['pj-pick'] = { cols: PJ_PICK_COLS, def: PJ_PICK_DEF, title: '物资领料列表' };
   D.projectLists['pj-return'] = { cols: PJ_RETURN_COLS, def: PJ_RETURN_DEF, title: '物资退货列表' };
@@ -300,6 +357,6 @@
   D.projectLists['pj-settle'] = { cols: PJ_SETTLE_COLS, def: PJ_SETTLE_DEF, title: '项目结算明细列表' };
   D.projectShared.pjPlanDist = pjPlanDist;
   D.projectShared.pjAcceptDist = pjAcceptDist;
-  D.projectShared.pjPickDist = pjPickDist;
+  D.projectShared.pjUsageDist = pjUsageDist;
   D.projectTabs.material = materialTab;
 })(window.APP);

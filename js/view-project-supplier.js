@@ -115,8 +115,8 @@
       '<div class="dsc-card__extra">按分供商分类 · 履约额（万元）</div></div>' +
       '<div class="dsc-card__body"><div class="dsc-chart" id="pjSupDist" style="height:220px"></div></div></div>' +
       '</div>' +
-      pjFilter([['分供商'], ['分供商分类'], ['局评价等级'], ['物料大类']],
-        [['物料中类'], ['物料小类'], ['物料编码'], ['项目名称']], undefined, 'pj-supplier') +
+      pjFilter([['分供商'], ['分供商分类'], ['局评价等级'], ['物料分类']],
+        [['物料编码'], ['项目名称']], undefined, 'pj-supplier') +
       '<div class="dsc-card"><div class="dsc-card__header">' +
       '<div class="dsc-card__title">资源履约质量表</div>' +
       '<div class="dsc-card__extra">' +

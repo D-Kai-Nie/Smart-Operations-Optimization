@@ -530,6 +530,43 @@ window.APP = window.APP || {};
     }
   };
 
+  /* 物料分类树（大类 → 中类 → 小类）：项目驾驶舱统一的「物料分类」多选条件。
+     值与展示名分开：大类 b: / 中类 m:大类/中类 / 小类 s:，同名中类挂在不同大类下也能独立勾选 */
+  (function () {
+    const leaf = function (n) { return { label: n, value: 's:' + n }; };
+    const mid = function (big, name, smalls) {
+      return { label: name, value: 'm:' + big + '/' + name, children: smalls.map(leaf) };
+    };
+    const big = function (name, mids) {
+      return { label: name, value: 'b:' + name, children: mids };
+    };
+    D.material.tree = [
+      big('黑色及有色金属', [mid('黑色及有色金属', '钢材', SMALL_STEEL)]),
+      big('非金属矿物制品', [
+        mid('非金属矿物制品', '混凝土及制品',
+          ['普通混凝土', '透水混凝土', '泡沫混凝土', '水泥砂浆', '水泥', '预制构件', 'PC构件']),
+        mid('非金属矿物制品', '木材及制品', ['原木', '实木地板', '纤维板'])
+      ]),
+      big('机械设备', [
+        mid('机械设备', '五金制品',
+          ['汽车起重机', '打桩机', '建筑电梯', '电梯', '连接器', '贝雷销', '消防器材'])
+      ]),
+      big('电气材料', [
+        mid('电气材料', '电缆电线', ['电力电缆', '电线电缆', '铜带材']),
+        mid('电气材料', '五金制品', ['镀锌钢管', '拉条'])
+      ]),
+      big('装饰装修材料', [
+        mid('装饰装修材料', '化工材料', ['防火门', '瓷片', '玻璃及玻璃制品'])
+      ]),
+      big('周转材料', [
+        mid('周转材料', '五金制品', ['箱式房', '彩钢板房运输费', '安装拆除费', '成型构件'])
+      ]),
+      big('其他材料', [
+        mid('其他材料', '五金制品', ['拉手', '零星材料'])
+      ])
+    ];
+  })();
+
   /* ============================================================
      分供商
      ============================================================ */
@@ -977,24 +1014,36 @@ window.APP = window.APP || {};
   D.genPlanRows = function (kind) {
     return genRows(12, function (i, rnd) {
       const sm = D.material.small[i * 4 % D.material.small.length];
+      /* 计划月份以 2026-12 为主（参考图口径），少量 2026-11 便于验证月份筛选；
+         编制 / 审批日期与计划月份保持一致 */
+      const planMonth = i % 6 === 5 ? '2026-11' : '2026-12';
       return {
-        planCode: (kind === 'month' ? 'YDJH' : 'RCJH') + (20260000 + i * 11),
+        /* 单号格式对齐「月度 / 日常需用计划」参考图：YD- / RC- 前缀 */
+        planCode: kind === 'month'
+          ? 'YD-20261207' + String(102257 + i)
+          : 'RC-20261209' + String(100000 + i * 13),
+        project: '',
         matBig: D.material.big[i % D.material.big.length],
         matMid: D.material.mid[i % D.material.mid.length],
         matSmall: sm,
         qty: +(60 + i * 18.6).toFixed(2), unit: D.material.unitOf(sm),
-        needDate: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0'),
+        needDate: planMonth + '-' + String(1 + i % 27).padStart(2, '0'),
         part: ['主体结构', '基础工程', '装饰装修', '机电安装', '室外工程'][i % 5],
         status: i % 4 === 0 ? '已完成' : (i % 4 === 1 ? '编制中' : (i % 4 === 2 ? '已下达' : '已关闭')),
         quoted: i % 3 === 0 ? '否' : '是',
         /* Axure「物资页签 › 需用计划列表」的其余字段 */
-        planMonth: '2026-0' + (1 + i % 9),
+        planMonth: planMonth,
         matCode: 'WL' + (100000 + i * 137), matDesc: sm + '（' + ['国标', '行标', '企标'][i % 3] + '）',
         checkQty: +(58 + i * 17.4).toFixed(2),
         autoPlan: i % 3 === 0 ? '是' : '否',
         pickUnit: ['一分公司', '二分公司', '安装分公司', '装饰分公司'][i % 4],
-        madeDate: '2026-0' + (1 + i % 8) + '-' + String(2 + i % 25).padStart(2, '0'),
-        maker: D.DICT.people.docs[i % 4]
+        madeDate: planMonth + '-' + String(2 + i % 25).padStart(2, '0'),
+        maker: D.DICT.people.docs[i % 4],
+        /* 日常计划参考图的审批 / 编制人信息，月度计划不展示但保留为可选字段 */
+        approveDate: planMonth + '-' + String(5 + i % 20).padStart(2, '0') + ' 10:' +
+          String(20 + i % 40).padStart(2, '0'),
+        empNo: '500A08' + String(5 + i).padStart(2, '0'),
+        remark: ''
       };
     });
   };

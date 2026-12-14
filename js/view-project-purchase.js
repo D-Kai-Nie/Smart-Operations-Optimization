@@ -5,7 +5,7 @@
   const esc = D.esc;
   const PS = S.PS;
   const section = S.section, subHead = S.subHead, stat = S.stat;
-  const sel = S.sel, dateInputs = S.dateInputs, GRAIN_CARET = S.GRAIN_CARET, projMetrics = S.projMetrics;
+  const dateInputs = S.dateInputs, GRAIN_CARET = S.GRAIN_CARET, projMetrics = S.projMetrics;
   /* 项目采购计划状态仅保留四种；颜色取上方「采购金额构成」环图的蓝 / 橙 / 绿 / 红，
      原 17 条按新状态归并：编制中 2、审批中 2、审批完成 12、变更中 1 */
   const STATUS_DIST = [
@@ -255,12 +255,10 @@
       '  <div class="dsc-filter-inline u-mb-lg">' +
       '    <div class="dsc-filter-inline__item"><span class="dsc-filter-inline__label">结算创建日期</span>' +
       '      ' + dateInputs('日期范围') + '</div>' +
-      '    <div class="dsc-filter-inline__item"><span class="dsc-filter-inline__label">物料大分类</span>' +
-      sel('物料大分类', D.material.big) + '</div>' +
-      '    <div class="dsc-filter-inline__item"><span class="dsc-filter-inline__label">物料中分类</span>' +
-      sel('物料中分类', D.material.mid) + '</div>' +
-      '    <div class="dsc-filter-inline__item"><span class="dsc-filter-inline__label">物料小分类</span>' +
-      sel('物料小分类', D.material.small) + '</div>' +
+      '    <div class="dsc-filter-inline__item dsc-filter-inline__item--tree">' +
+      '      <span class="dsc-filter-inline__label">物料分类</span>' +
+      D.multiselect({ name: '物料分类', tree: true, options: D.material.tree, value: [],
+        ph: '请选择物料分类' }) + '</div>' +
       '  </div>' +
       '  <div class="project-cockpit-page__kpis project-cockpit-page__kpis--3">' +
       stat('总采购金额', p.purchase, '万元') + stat('集中采购金额', central, '万元') +

@@ -44,12 +44,20 @@ window.APP = window.APP || {};
     const value = opt.value || [];
     let list = '';
     if (opt.tree) {
-      opts.forEach(function (g) {
-        /* 分组标题自身也可以是一个可勾选项（g.value 有值时）——用于「6 大项 + 18 小项」这类两层枚举 */
-        if (g.value) list += msOpt(g.value, g.label, value.indexOf(g.value) >= 0, false, 'dsc-multiselect__opt--group');
-        else list += '<div class="dsc-multiselect__group">' + esc(g.label) + '</div>';
-        (g.children || []).forEach(function (c) { list += msOpt(c.value, c.label, value.indexOf(c.value) >= 0, true); });
-      });
+      /* 支持任意层级：大类（可勾选）→ 中类（可勾选）→ 小类；分组标题无 value 时只作分隔 */
+      const walk = function (nodes, depth) {
+        nodes.forEach(function (g) {
+          if (g.value) {
+            const extra = depth === 0 ? 'dsc-multiselect__opt--group'
+              : (depth >= 2 ? 'dsc-multiselect__opt--lv2' : '');
+            list += msOpt(g.value, g.label, value.indexOf(g.value) >= 0, depth > 0, extra);
+          } else {
+            list += '<div class="dsc-multiselect__group">' + esc(g.label) + '</div>';
+          }
+          if (g.children && g.children.length) walk(g.children, depth + 1);
+        });
+      };
+      walk(opts, 0);
     } else {
       opts.forEach(function (o) {
         const v = typeof o === 'string' ? o : o.value;
@@ -69,26 +77,32 @@ window.APP = window.APP || {};
       (extraCls ? ' ' + extraCls : '') + '">' +
       '<input type="checkbox" value="' + esc(v) + '"' + (checked ? ' checked' : '') + '/><span>' + esc(l) + '</span></label>';
   }
+  /* 展平任意层级选项（含可勾选的父级），供 chip 文案与全选判断使用 */
+  function msFlat(opts) {
+    const out = [];
+    const walk = function (arr) {
+      (arr || []).forEach(function (o) {
+        if (typeof o === 'string') { out.push(o); return; }
+        out.push(o);
+        if (o.children && o.children.length) walk(o.children);
+      });
+    };
+    walk(opts);
+    return out;
+  }
   function msChips(value, opts, ph, total, allText) {
     if (!value.length) return '<span class="dsc-multiselect__ph">' + esc(ph) + '</span>';
-    /* 只对「叶子项」计数与展示 chip：分组标题（父子两级枚举的一级）不占位 */
-    let leaves = value;
-    if (opts && opts.some(function (o) { return o.children; })) {
-      const leafOpts = [];
-      opts.forEach(function (o) { if (o.children) leafOpts.push.apply(leafOpts, o.children); });
-      leaves = value.filter(function (v) {
-        return leafOpts.some(function (o) { return (o.value || o) === v; });
-      });
+    const flat = msFlat(opts);
+    const leafVals = flat.filter(function (o) { return typeof o === 'string' || !o.children; })
+      .map(function (o) { return o.value || o; });
+    /* 全部叶子勾选时用一句话代替一长串 chip（长枚举的默认态） */
+    if (allText && total && value.filter(function (v) { return leafVals.indexOf(v) >= 0; }).length >= total) {
+      return '<span class="dsc-multiselect__ph">' + esc(allText) + '</span>';
     }
-    /* 全部勾选时用一句话代替一长串 chip（长枚举的默认态） */
-    if (allText && total && leaves.length >= total) return '<span class="dsc-multiselect__ph">' + esc(allText) + '</span>';
-    value = leaves;
-    if (!value.length) return '<span class="dsc-multiselect__ph">' + esc(ph) + '</span>';
-    const flat = [];
-    (opts || []).forEach(function (o) { if (o.children) flat.push.apply(flat, o.children); else flat.push(o); });
     const shown = value.slice(0, 2).map(function (v) {
       const f = flat.filter(function (o) { return (o.value || o) === v; })[0];
-      return '<span class="dsc-multiselect__chip">' + esc(f ? (f.label || f) : v) + '<b data-ms-del="' + esc(v) + '">✕</b></span>';
+      return '<span class="dsc-multiselect__chip">' + esc(f ? (f.label || f) : v) +
+        '<b data-ms-del="' + esc(v) + '">✕</b></span>';
     }).join('');
     return shown + (value.length > 2 ? '<span class="dsc-multiselect__chip">+' + (value.length - 2) + '</span>' : '');
   }
@@ -124,11 +138,17 @@ window.APP = window.APP || {};
     });
   };
   function msRefresh(ms) {
-    const vals = [];
-    ms.querySelectorAll('input[type=checkbox]').forEach(function (x) { if (x.checked) vals.push(x.value); });
+    const vals = [], opts = [];
+    ms.querySelectorAll('.dsc-multiselect__opt').forEach(function (opt) {
+      const cb = opt.querySelector('input[type=checkbox]');
+      if (!cb) return;
+      const span = opt.querySelector('span');
+      opts.push({ value: cb.value, label: span ? span.textContent : cb.value });
+      if (cb.checked) vals.push(cb.value);
+    });
     ms.dataset.value = vals.join(',');
     ms.querySelector('.dsc-multiselect__box').innerHTML =
-      msChips(vals, null, '请选择', +ms.dataset.msTotal || 0, ms.dataset.msAlltext || '');
+      msChips(vals, opts, '请选择', +ms.dataset.msTotal || 0, ms.dataset.msAlltext || '');
   }
   D.readMultiselect = function (root) {
     const out = {};
