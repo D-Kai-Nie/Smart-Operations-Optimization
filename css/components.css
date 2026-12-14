@@ -866,6 +866,9 @@ select.dsc-field {
 /* 项目驾驶舱「物料分类」树多选：筛选条里给固定宽度，避免撑破一行 */
 .ck-filter__item--tree .dsc-multiselect,
 .dsc-filter-inline__item--tree .dsc-multiselect { width: 238px; }
+/* 列表查询的单据时间：开始 ~ 结束两个日期框，收窄避免占满整行 */
+.ck-filter__item--daterange .ck-field { min-width: 132px; width: 132px; padding: 0 8px; }
+.ck-filter__item--daterange .dsc-daterange__sep { color: #999; }
 .dsc-multiselect__opt--group:first-of-type { margin-top: 0; }
 
 /* 表头口径图标：字形由 CSS 画（内容不进 th 文本），悬停 / 点击弹口径气泡 */

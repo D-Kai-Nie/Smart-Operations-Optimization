@@ -13,6 +13,7 @@
   const PS = {
     tab: 'purchase',                 // 采购 / 物资 / 分供商 / 资产
     planKind: 'day',                 // 需用计划默认打开日常计划
+    transferKind: 'out',             // 物资调拨默认展示调出
     matBig: '', matMid: '', matSmall: '',
     settleView: 'chart',
     contractPage: 1,                 // 合同明细分析当前页
@@ -266,16 +267,18 @@
         });
       }
       const key = pjRowKey(listKey, label);
-      if (key && row[key] != null) return String(row[key]).indexOf(want) >= 0;
-      /* 预设日期区间（如 2026-01 ~ 2026-09）：匹配行内任意 ISO 日期字段 */
-      const m = want.match(/^(\d{4}-\d{2})\s*~\s*(\d{4}-\d{2})$/);
+      /* 日期起止区间（2026-03-01 ~ 2026-04-30 或 2026-03 ~ 2026-04）：
+         优先按条件对应字段比较；字段缺失时才退化为任一行内日期字段 */
+      const m = want.match(/^(\d{4}-\d{2}(?:-\d{2})?)\s*~\s*(\d{4}-\d{2}(?:-\d{2})?)$/);
       if (m) {
-        return Object.keys(row).some(function (rk) {
-          const rv = row[rk];
+        const n = Math.min(m[1].length, m[2].length);
+        const vals = key && row[key] != null ? [row[key]] : Object.keys(row).map(function (rk) { return row[rk]; });
+        return vals.some(function (rv) {
           return typeof rv === 'string' && /^\d{4}-\d{2}/.test(rv) &&
-            rv.slice(0, 7) >= m[1] && rv.slice(0, 7) <= m[2];
+            rv.slice(0, n) >= m[1].slice(0, n) && rv.slice(0, n) <= m[2].slice(0, n);
         });
       }
+      if (key && row[key] != null) return String(row[key]).indexOf(want) >= 0;
       /* 未映射字段：退化为「任一字段包含」，不让条件被静默忽略 */
       return Object.keys(row).some(function (rk) {
         return row[rk] != null && String(row[rk]).indexOf(want) >= 0;
@@ -402,11 +405,19 @@
         list = [p.name];
       }
     }
-    /* 日期类查询条件统一用日期控件（月度计划的编制日期 / 日常计划的审批通过日期等） */
+    /* 日期类查询条件统一用「开始 ~ 结束」区间控件（各列表单据时间） */
     if (!list && /日期$/.test(label)) {
-      return '<div class="ck-filter__item"><span class="ck-filter__label">' + esc(label) + '</span>' +
-        '<input class="ck-field" type="date" data-ck-field="' + esc(label) + '" value="' +
-        esc(value || '') + '"/></div>';
+      const parts = String(value || '').split('~');
+      const start = (parts[0] || '').trim();
+      const end = (parts[1] || '').trim();
+      return '<div class="ck-filter__item ck-filter__item--daterange">' +
+        '<span class="ck-filter__label">' + esc(label) + '</span>' +
+        '<input class="ck-field" type="date" data-ck-field="' + esc(label) +
+        '" data-ck-range="start" value="' + esc(start) + '"/>' +
+        '<span class="dsc-daterange__sep">~</span>' +
+        '<input class="ck-field" type="date" data-ck-field="' + esc(label) +
+        '" data-ck-range="end" value="' + esc(end) + '"/>' +
+        '</div>';
     }
     if (!list) return D.ckField(label, value, options);
     return '<div class="ck-filter__item"><span class="ck-filter__label">' + esc(label) + '</span>' +
@@ -437,7 +448,7 @@
     return pjFilter(o.fields, o.more, undefined, o.key) +
       '<div class="dsc-card' + (o.last ? '' : ' u-mb-lg') + '">' +
       '<div class="dsc-card__header"><div class="dsc-card__title">' + esc(o.title) + '</div>' +
-      '<div class="dsc-card__extra">' + (o.tip ? esc(o.tip) : '') +
+      '<div class="dsc-card__extra">' + (o.tabs || '') + (o.tip ? esc(o.tip) : '') +
       D.colGear('data-pj-cols="' + o.key + '"', '设置列：' + o.title + '（Axure 列表字段选择）') +
       '</div></div>' + body + '</div>';
   }
@@ -764,6 +775,10 @@
         units: x[3] ? null : rows.map(function (r) { return r.unit; })
       });
     });
+    /* 项目结算：按物料小类汇总含税结算金额 + 占比 */
+    const settleAll = D.projectShared.pjUsageDist('settle');
+    pjShareChart(root.querySelector('#pjSettleDist'), settleAll.slice(0, 8), '结算金额', '万元',
+      { total: pjUsageTotal(settleAll) });
 
     /* 分供商页签：履约分布（按分供商分类） */
     const supDist = root.querySelector('#pjSupDist');
@@ -809,6 +824,12 @@
         pjPageOf('pj-plan-month').page = 1; pjPageOf('pj-plan-day').page = 1;
         D.render(); return;
       }
+      const tk = t.closest('[data-transferkind] [data-tkind]');
+      if (tk) {
+        PS.transferKind = tk.getAttribute('data-tkind');
+        pjPageOf('pj-transfer-out').page = 1; pjPageOf('pj-transfer-in').page = 1;
+        D.render(); return;
+      }
       /* 资产调拨 / 资产处置：同一区块内切换一张表（Axure 是页签 + 宽表） */
       const pdoc = t.closest('[data-pdoc]');
       if (pdoc) {
@@ -822,15 +843,28 @@
         const key = fq.getAttribute('data-pjf-query');
         const box = fq.closest('.ck-filter');
         if (box && key) {
-          const conds = {};
+          const conds = {}, ranges = {};
           box.querySelectorAll('[data-ck-field]').forEach(function (f) {
+            const label = f.getAttribute('data-ck-field');
+            /* 起止日期：两个输入合并成一个「start ~ end」条件 */
+            if (f.hasAttribute('data-ck-range')) {
+              const g = ranges[label] || (ranges[label] = { start: '', end: '' });
+              g[f.getAttribute('data-ck-range')] = (f.value || '').trim();
+              return;
+            }
             let v = (f.value || '').trim();
             /* 树多选没有原生 value，读取勾选项（值为 b:/m:/s: 编码） */
             if (!v && f.hasAttribute('data-ck-multi')) {
               v = Array.prototype.filter.call(f.querySelectorAll('input[type=checkbox]'),
                 function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',');
             }
-            if (v) conds[f.getAttribute('data-ck-field')] = v;
+            if (v) conds[label] = v;
+          });
+          Object.keys(ranges).forEach(function (label) {
+            const g = ranges[label];
+            if (g.start && g.end) conds[label] = g.start + ' ~ ' + g.end;
+            else if (g.start) conds[label] = g.start;
+            else if (g.end) conds[label] = g.end;
           });
           PJ_FILTERS[key] = conds;
           pjPageOf(key).page = 1;

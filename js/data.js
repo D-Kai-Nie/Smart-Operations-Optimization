@@ -1175,7 +1175,9 @@ window.APP = window.APP || {};
         priceNoTax: price, amtNoTax: round(qty * price), taxRate: 13,
         amtTax: round(qty * price * 1.13),
         brand: ['宝武', '沙钢', '海螺'][i % 3], unit: D.material.unitOf(sm),
-        transferCode: 'DB' + (20260000 + i * 9)
+        transferCode: 'DB' + (20260000 + i * 9),
+        /* 调拨单据时间：查询区间与默认列使用 */
+        date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0')
       };
     });
   };
