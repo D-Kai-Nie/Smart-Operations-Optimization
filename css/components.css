@@ -670,6 +670,14 @@ select.dsc-field {
   gap: var(--sp-xl) var(--sp-lg);
 }
 .project-cockpit-page__kpis--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 物料小类采购详情：合并表 8 列，半栏卡片内收窄内边距让金额 / 均价一屏可见 */
+.pj-matdetail .dsc-table { table-layout: fixed; min-width: 542px; font-size: 13px; }
+.pj-matdetail .dsc-table th { font-size: 12px; }
+.pj-matdetail .dsc-table th, .pj-matdetail .dsc-table td { padding-left: 6px; padding-right: 6px; }
+/* 最小桌面宽度下把「小分类集采图 + 采购详情表」改为上下排：8 列明细不被横向裁掉 */
+@media (max-width: 1500px) {
+  .pj-fulfill-detail { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1400px) {
   .project-cockpit-page__kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

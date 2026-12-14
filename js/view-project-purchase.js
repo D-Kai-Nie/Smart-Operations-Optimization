@@ -144,6 +144,64 @@
       }) + '</div>');
   }
 
+  /* ---------- 物料小类采购详情 ----------
+     合并原物资页「物料小类计划占比」7 行汇总表与「项目核心物料结算平均价格」表：
+     计划表提供金额 / 集中采购率，均价表提供单价与其余核心物料，同名物料合并为一行；
+     只在均价表出现的物料，金额按「结算单价 × 参考数量」折算，保证合并后没有半张空表。 */
+  const PJ_MAT_EXTRA_PRICE = {
+    '角钢': { unit: '吨', price: 4180 }, '圆钢': { unit: '吨', price: 4250 },
+    '三角钢': { unit: '吨', price: 4080 }, '铝板材': { unit: '㎡', price: 215 },
+    '铜线材': { unit: '米', price: 68 }
+  };
+  const PJ_MAT_REF_QTY = {
+    '水泥': 800, '防火门': 120, '电力电缆': 5000, '汽车起重机': 2,
+    '彩钢板房运输费': 300, '建筑电梯': 1
+  };
+  function pjMaterialDetailRows() {
+    const priceRows = D.genSettlePriceRows();
+    const priceMap = {};
+    priceRows.forEach(function (r) { priceMap[r.name] = r; });
+    const rows = [];
+    S.PJ_PLAN_MIX.forEach(function (x) {
+      const p = priceMap[x[0]], e = PJ_MAT_EXTRA_PRICE[x[0]];
+      rows.push({
+        name: x[0],
+        unit: p ? p.unit.replace(/^元\//, '') : (e ? e.unit : D.material.unitOf(x[0])),
+        amt: x[1], rate: x[2], price: p ? p.value : (e ? e.price : 0)
+      });
+    });
+    priceRows.forEach(function (r) {
+      if (rows.some(function (x) { return x.name === r.name; })) return;
+      const qty = PJ_MAT_REF_QTY[r.name] || 100;
+      rows.push({
+        name: r.name, unit: r.unit.replace(/^元\//, ''),
+        amt: D.round(r.value * qty / 1e4, 2), rate: null, price: r.value
+      });
+    });
+    rows.forEach(function (r, i) {
+      if (r.rate == null) r.rate = D.round(58 + (i * 7) % 23, 1);
+      r.cAmt = D.round(r.amt * r.rate / 100, 2);
+    });
+    const total = rows.reduce(function (a, r) { return a + r.amt; }, 0) || 1;
+    rows.forEach(function (r) { r.pct = D.round(r.amt / total * 100, 2); });
+    return rows.sort(function (a, b) { return b.amt - a.amt; });
+  }
+  function pjMaterialDetailTable() {
+    /* 半栏卡片里 8 列必须一屏可读：表头省略单位（卡片右上角统一说明），
+       单元格左右内边距收窄，避免金额与均价被横向滚动藏住 */
+    return '<div class="pj-matdetail">' + D.table({ cols: [
+      { key: 'idx', name: '序号', width: 36 },
+      { key: 'name', name: '物料小类', width: 64 },
+      { key: 'unit', name: '计量单位', width: 60 },
+      { key: 'amt', name: '总采购金额', width: 76, num: true },
+      { key: 'cAmt', name: '集中采购金额', width: 86, num: true },
+      { key: 'pct', name: '占比', width: 58, pct: true },
+      { key: 'rate', name: '集中采购率', width: 76, pct: true },
+      { key: 'price', name: '结算平均价格', width: 86, num: true,
+        fmt: function (v) { return D.fmtNum(v, 2); } }
+    ], rows: pjMaterialDetailRows(), maxHeight: 280, fixed: true }) + '</div>';
+  }
+
   /* ---------- 履约分析 ---------- */
   /* 物料大类改为与页头「采购金额构成」一致的五项结算分类：
      合同行按合同类型归入五类，金额仍取当前项目合同金额。 */
@@ -186,7 +244,6 @@
     });
   }
   function fulfillSection(p) {
-    const rows = D.genSettlePriceRows();
     const rateM = projMetrics(p).filter(function (m) { return m.name === '集中采购率'; })[0] || { value: 0 };
     const rate = rateM.value;
     const central = D.round(p.purchase * rate / 100, 2);
@@ -222,23 +279,16 @@
       '    <div class="dsc-card__body"><div class="dsc-chart" id="pjMid" style="height:230px"></div>' +
       fulfillLegend + '</div></div>' +
       '</div>' +
-      '<div class="dsc-split dsc-split--2">' +
+      '<div class="dsc-split dsc-split--2 pj-fulfill-detail">' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
       '    <div class="dsc-card__title">物料小分类履约集采情况</div>' +
       '    <div class="dsc-card__extra">TOP 10</div></div>' +
       '    <div class="dsc-card__body"><div class="dsc-chart" id="pjSmall" style="height:230px"></div>' +
       fulfillLegend + '</div></div>' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
-      '    <div class="dsc-card__title">项目核心物料结算平均价格</div></div>' +
-      '    <div class="dsc-card__body">' +
-      D.table({
-        cols: [
-          { key: 'idx', name: '序号', width: 56, sticky: true },
-          { key: 'name', name: '物料名称', width: 150 },
-          { key: 'unit', name: '计量单位', width: 100 },
-          { key: 'value', name: '结算平均价格', width: 130, num: true }
-        ], rows: rows.map(function (r, i) { return Object.assign({ idx: i + 1 }, r); }), maxHeight: 200
-      }) + '</div></div>' +
+      '    <div class="dsc-card__title">物料小类采购详情</div>' +
+      '    <div class="dsc-card__extra">金额单位：万元 · 单价单位：元/计量单位</div></div>' +
+      '    <div class="dsc-card__body">' + pjMaterialDetailTable() + '</div></div>' +
       '</div>');
   }
 

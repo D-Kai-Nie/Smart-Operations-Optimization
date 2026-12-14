@@ -379,14 +379,17 @@ window.APP = window.APP || {};
           const barAttr = opt.onBarClick ? ' data-bar-i="' + i + '"' : '';
           s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bwid.toFixed(1) +
             '" height="' + Math.max(1, hgt).toFixed(1) + '" rx="2" fill="' + fill + '" opacity="' + (opt.barOpacity || 0.88) + '"' +
-            barAttr + barTip(c, se, v, opt.yDigits, se.unit != null ? se.unit : (opt.unit || '')) + '/>';
+            barAttr + barTip(c, se, v, opt.yDigits,
+              se.units ? (se.units[i] || '') : (se.unit != null ? se.unit : (opt.unit || ''))) + '/>';
           if (opt.dataLabels && !stack) {
+            /* se.units：逐柱单位（物料小类的计量单位不一致时使用） */
             const unitTxt = opt.dataLabelUnit === false ? ''
-              : (se.unit != null ? se.unit : (opt.unit || ''));
+              : (se.units ? (se.units[i] || '') : (se.unit != null ? se.unit : (opt.unit || '')));
             /* 柱顶标签默认画在柱子上方；需要同时显示折线标签时可切到柱内顶部，
                避免金额与百分比在柱顶附近互相压字。柱子太矮时仍回落到柱顶上方。 */
             const inside = !!opt.barLabelInside && hgt >= (opt.barLabelInsideMin || 26);
-            s += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' + (inside ? y + 15 : y - 5).toFixed(1) +
+            s += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' +
+              (inside ? y + (opt.barLabelInsideOffset || 15) : y - 5).toFixed(1) +
               '" text-anchor="middle" font-size="' + (inside ? (opt.barLabelSize || 10) : 11) + '" fill="' +
               (inside ? (opt.barLabelInsideColor || '#FFFFFF') : (opt.labelColor || '#7FE7FF')) + '">' +
               esc(fmt(v, opt.yDigits == null ? 0 : opt.yDigits)) + esc(unitTxt) + '</text>';

@@ -393,7 +393,7 @@
       '</div></div>' + body + '</div>';
   }
 
-  /* 物资计划：物料小类计划占比（Axure 图 + 小类汇总表） */
+  /* 物料小类计划口径（Axure 示例）：供采购页签「物料小类采购详情」合并金额使用 */
   const PJ_PLAN_MIX = [
     ['普通钢筋', 211.97, 78.5], ['普通混凝土', 285.00, 65.2], ['角钢', 68.74, 72.4],
     ['圆钢', 62.25, 69.8], ['三角钢', 151.97, 58.6], ['铝板材', 18.76, 81.2], ['铜线材', 78.32, 76.9]
@@ -656,23 +656,44 @@
       });
     });
 
-    /* 物资计划：物料小类计划占比（金额，万元） */
-    const planMixEl = root.querySelector('#pjPlanMix');
-    if (planMixEl) {
-      D.barChart(planMixEl, {
-        categories: PJ_PLAN_MIX.map(function (x) { return x[0]; }),
-        series: [{ name: '计划金额', data: PJ_PLAN_MIX.map(function (x) { return x[1]; }), color: '#0093E5' }]
-      }, { height: 240, yDigits: 0, yUnit: '万元', dataLabels: true, labelDigits: 0, rotateX: 24, padB: 64 });
-    }
-    /* 物资验收：按物料大类的验收单数量 */
-    const accDist = root.querySelector('#pjAcceptDist');
-    if (accDist) {
-      const dist = D.projectShared.pjAcceptDist();
-      D.barChart(accDist, {
-        categories: dist.map(function (x) { return x.name; }),
-        series: [{ name: '验收单数量', data: dist.map(function (x) { return x.value; }), color: '#0093E5' }]
-      }, { height: 220, yDigits: 0, yUnit: '笔', dataLabels: true, labelDigits: 0, rotateX: 24, padB: 64 });
-    }
+    /* 物资计划 / 验收：数量柱 + 占比折线，样式与采购页签履约集采图一致
+       （蓝柱在内层，折线走右轴并压在柱顶上方） */
+    const pjShareChart = function (el, rows, barName, barUnit, opts) {
+      if (!el) return;
+      opts = opts || {};
+      const total = opts.total || rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
+      const maxV = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
+      const maxPct = Math.max.apply(null, rows.map(function (r) {
+        return r.value / total * 100;
+      }).concat([1]));
+      D.barChart(el, {
+        categories: rows.map(function (r) { return r.name; }),
+        series: [
+          { name: barName, data: rows.map(function (r) { return r.value; }), color: '#2468F2',
+            unit: barUnit, units: opts.units },
+          { name: '占比', data: rows.map(function (r) { return D.round(r.value / total * 100, 1); }),
+            color: '#D0021B', type: 'line', axis: 'right', unit: '%' }
+        ]
+      }, {
+        height: 230, yDigits: 0, yUnit: '', yMax: Math.ceil(maxV * 1.8),
+        y2Max: maxPct, dataLabels: true, dataLabelUnit: !!opts.units,
+        barLabelSize: 9, barLabelInside: true,
+        barLabelInsideMin: opts.units ? 10 : 18, barLabelInsideOffset: opts.units ? 9 : 15,
+        labelColor: '#4A5568',
+        rDigits: 1, y2Unit: '%', y2Color: '#999',
+        lineLabels: true, lineLabelDigits: 1, lineLabelUnit: '%',
+        lineLabelColor: '#C0504D', lineLabelSize: 9, lineLabelOffset: -20,
+        rotateX: 28, padB: 86, padL: 62, padR: 54, padT: 46
+      });
+    };
+    /* 计划图展示项目全部物料小类；各小类计量单位不同，柱值逐个带单位 */
+    const planAll = D.projectShared.pjPlanDist();
+    const planTotal = planAll.reduce(function (a, r) { return a + r.value; }, 0) || 1;
+    pjShareChart(root.querySelector('#pjPlanMix'), planAll, '计划数量', '', {
+      total: planTotal,
+      units: planAll.map(function (r) { return D.material.unitOf(r.name); })
+    });
+    pjShareChart(root.querySelector('#pjAcceptDist'), D.projectShared.pjAcceptDist(), '验收单数量', '笔');
     /* 物资使用：物料中类 / 小类领用金额（横向条形） */
     [['pjPickMid', 'matMid'], ['pjPickSmall', 'matSmall']].forEach(function (pair) {
       const el = root.querySelector('#' + pair[0]);

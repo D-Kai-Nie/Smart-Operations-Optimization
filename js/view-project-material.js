@@ -3,7 +3,7 @@
   'use strict';
   const S = D.projectShared;
   const esc = D.esc;
-  const PS = S.PS, PJ_ROWS = S.PJ_ROWS, PJ_PLAN_MIX = S.PJ_PLAN_MIX;
+  const PS = S.PS, PJ_ROWS = S.PJ_ROWS;
   const section = S.section, subHead = S.subHead;
   const pjFilter = S.pjFilter, pjListBlock = S.pjListBlock, pjPager = S.pjPager;
   const pjScopeRows = S.pjScopeRows, pjFilterRows = S.pjFilterRows, pjPageRows = S.pjPageRows, pjAggTop = S.pjAggTop;
@@ -162,20 +162,17 @@
 
   /* 资产调拨（列表字段选择-资源+资产 state1） */
 
-  function pjPlanMixTable() {
-    const total = PJ_PLAN_MIX.reduce(function (a, x) { return a + x[1]; }, 0);
-    const rows = PJ_PLAN_MIX.map(function (x, i) {
-      return { idx: i + 1, name: x[0], amt: x[1], cAmt: D.round(x[1] * x[2] / 100, 2),
-        pct: D.round(x[1] / total * 100, 2), cRate: x[2] };
+  /* 物资计划：物料小类计划数量分布（原「计划占比」汇总表已并入
+     采购页签「物料小类采购详情」，此处只保留柱线图） */
+  function pjPlanDist() {
+    const rows = D.genPlanRows(PS.planKind);
+    const m = {};
+    rows.forEach(function (r) {
+      if (!r.matSmall) return;
+      m[r.matSmall] = (m[r.matSmall] || 0) + (r.qty || 0);
     });
-    return D.table({ cols: [
-      { key: 'idx', name: '序号', width: 56 },
-      { key: 'name', name: '物料小类', width: 130 },
-      { key: 'amt', name: '总采购金额(万元)', width: 150, num: true },
-      { key: 'cAmt', name: '集中采购金额(万元)', width: 160, num: true },
-      { key: 'pct', name: '占比', width: 100, pct: true },
-      { key: 'cRate', name: '集中采购率', width: 120, pct: true }
-    ], rows: rows, maxHeight: 320 });
+    return Object.keys(m).map(function (k) { return { name: k, value: D.round(m[k], 1) }; })
+      .sort(function (a, b) { return b.value - a.value; });
   }
   /* 物资验收：按物料大类统计验收单数量（笔） */
   function pjAcceptDist() {
@@ -213,10 +210,11 @@
     return section('物资计划情况',
       '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
       '<div class="dsc-card__title">物料小类计划占比情况</div>' +
-      '<div class="dsc-card__extra">计划金额（万元）· 7 个物料小类</div></div>' +
-      '<div class="dsc-split dsc-split--2-3">' +
-      '<div class="dsc-card__body"><div class="dsc-chart" id="pjPlanMix" style="height:240px"></div></div>' +
-      '<div class="dsc-card__body">' + pjPlanMixTable() + '</div></div></div>' +
+      '<div class="dsc-card__extra">按物料小类 · 计划数量与占比</div></div>' +
+      '<div class="dsc-card__body"><div class="dsc-chart" id="pjPlanMix" style="height:230px"></div>' +
+      '<div class="ck-legend">' +
+      '<span><i style="background:#2468F2"></i>计划数量</span>' +
+      '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
       pjFilter([['计划月份'], ['物料大类'], ['物料中类'], ['物料小类']],
         [['月度需用计划号'], ['物料描述'], ['计划使用部位'], ['领用单位'], ['领料单号'], ['编制人'],
           ['一级库'], ['项目名称']],
@@ -238,8 +236,11 @@
       section('物资验收情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">物资验收单分布</div>' +
-        '<div class="dsc-card__extra">按物料大类 · 验收单数量（笔）</div></div>' +
-        '<div class="dsc-card__body"><div class="dsc-chart" id="pjAcceptDist" style="height:220px"></div></div></div>' +
+        '<div class="dsc-card__extra">按物料大类 · 验收单数量与占比</div></div>' +
+        '<div class="dsc-card__body"><div class="dsc-chart" id="pjAcceptDist" style="height:230px"></div>' +
+        '<div class="ck-legend">' +
+        '<span><i style="background:#2468F2"></i>验收单数量（笔）</span>' +
+        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
         pjListBlock({ title: '物资验收列表', key: 'pj-accept', rows: pjScopeRows(D.genAcceptRows(), p), last: true,
           tip: '收验货 → 收料单据链路',
           fields: [['结算月份'], ['结算周期'], ['结算明细类型'], ['分供商名称']],
@@ -297,6 +298,7 @@
   D.projectLists['pj-transfer'] = { cols: PJ_TRANSFER_COLS, def: PJ_TRANSFER_DEF, title: '物资调拨台账' };
   D.projectLists['pj-scrap'] = { cols: PJ_SCRAP_COLS, def: PJ_SCRAP_DEF, title: '闲置废旧物资处理台账' };
   D.projectLists['pj-settle'] = { cols: PJ_SETTLE_COLS, def: PJ_SETTLE_DEF, title: '项目结算明细列表' };
+  D.projectShared.pjPlanDist = pjPlanDist;
   D.projectShared.pjAcceptDist = pjAcceptDist;
   D.projectShared.pjPickDist = pjPickDist;
   D.projectTabs.material = materialTab;
