@@ -12,7 +12,7 @@
 
   const PS = {
     tab: 'purchase',                 // 采购 / 物资 / 分供商 / 资产
-    planKind: 'month',
+    planKind: 'day',                 // 需用计划默认打开日常计划
     matBig: '', matMid: '', matSmall: '',
     settleView: 'chart',
     contractPage: 1,                 // 合同明细分析当前页
@@ -858,7 +858,7 @@
         return;
       }
       if (t.closest('[data-pj-query]')) { D.toast('查询完成（' + D.defaultRange[0] + ' 至 ' + D.defaultRange[1] + '）'); return; }
-      if (t.closest('[data-pj-reset]')) { PS.planKind = 'month'; PS.matBig = PS.matMid = PS.matSmall = ''; D.toast('已重置查询条件'); D.render(); return; }
+      if (t.closest('[data-pj-reset]')) { PS.planKind = 'day'; PS.matBig = PS.matMid = PS.matSmall = ''; D.toast('已重置查询条件'); D.render(); return; }
       if (t.closest('[data-pj-export]')) { D.toast('导出任务已提交'); return; }
       const cfg = t.closest('[data-pj-columns]');
       if (cfg) {

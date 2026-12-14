@@ -8,11 +8,10 @@
   const pjFilter = S.pjFilter, pjListBlock = S.pjListBlock, pjPager = S.pjPager;
   const pjScopeRows = S.pjScopeRows, pjFilterRows = S.pjFilterRows, pjPageRows = S.pjPageRows;
   const P_COL = S.P_COL, P_NUM = S.P_NUM, P_DOC = S.P_DOC;
-  /* 月度需用计划：字段与《月度计划页面.png》逐项对齐；旧的大 / 中类等字段保留在设置列中可选 */
+  /* 月度需用计划：字段与《月度计划页面.png》逐项对齐；仅保留物料编码作为设置列可选字段 */
   const PJ_PLAN_MONTH_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
     P_COL('planMonth', '计划月份', 110),
-    P_COL('project', '项目名称', 210),
     P_COL('matSmall', '物料分类', 140),
     P_COL('matDesc', '物料描述', 190),
     P_COL('unit', '单位', 90),
@@ -25,12 +24,9 @@
     P_COL('pickUnit', '领用单位', 130),
     P_COL('remark', '备注', 160),
     /* 以下字段只作为「设置列」的可选项，默认不展示 */
-    P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 120),
-    P_COL('matCode', '物料编码', 140), P_COL('autoPlan', '是否生成日常计划', 150),
-    P_COL('needDate', '需用时间', 120), P_COL('status', '状态', 100),
-    P_COL('quoted', '是否引用', 100)
+    P_COL('matCode', '物料编码', 140)
   ];
-  const PJ_PLAN_MONTH_DEF = ['idx', 'planMonth', 'project', 'matSmall', 'matDesc', 'unit', 'qty',
+  const PJ_PLAN_MONTH_DEF = ['idx', 'planMonth', 'matSmall', 'matDesc', 'unit', 'qty',
     'madeDate', 'maker', 'planCode', 'checkQty', 'part', 'pickUnit', 'remark'];
 
   /* 日常需用计划：字段与《日常计划页面.png》对齐，物料编码并入「物料编码与描述」两行展示 */
@@ -65,13 +61,12 @@
     P_COL('unit', '计量单位', 90),
     P_NUM('qty', '数量', 100), P_NUM('acceptQty', '验收数量', 110), P_NUM('pickQty', '领用数量', 110),
     P_COL('part', '使用部位', 120), P_COL('level1', '一级库', 130),
-    P_COL('owner', '责任人', 90), P_COL('isRecon', '是否对账', 100),
-    P_COL('settleMonth', '结算月份', 110), P_COL('settleCycle', '结算周期', 110),
-    P_COL('detailType', '结算明细类型', 120),
-    P_COL('date', '日期', 110), P_COL('status', '状态', 100)
+    P_COL('owner', '责任人', 90),
+    P_COL('detailType', '结算类型', 120),
+    P_COL('date', '验收日期', 110)
   ];
   const PJ_ACCEPT_DEF = ['idx', 'acceptCode', 'deliverCode', 'receiveCode', 'pickCode', 'orderCode', 'settleCode',
-    'supplier', 'matSmall', 'unit', 'qty', 'acceptQty', 'pickQty', 'date', 'status'];
+    'supplier', 'matSmall', 'matDesc', 'unit', 'qty', 'acceptQty', 'pickQty', 'part', 'date'];
 
   /* 分供商履约 */
 
@@ -241,7 +236,7 @@
     const planDef = isMonth ? PJ_PLAN_MONTH_DEF : PJ_PLAN_DAY_DEF;
     const planFields = isMonth
       ? [[['计划月份'], ['物料分类'], ['物料描述'], ['月度需用计划号']],
-        [['编制人'], ['编制日期'], ['项目名称']]]
+        [['编制人'], ['编制日期']]]
       : [[['计划月份'], ['物料分类'], ['需用计划号'], ['物料描述']],
         [['物料主数据编码'], ['计划编制人'], ['审批通过日期'], ['项目名称']]];
     /* 列表数据统一按当前项目收口（组织 / 项目字段改写，见 pjScopeRows） */
@@ -292,8 +287,8 @@
         '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
         pjListBlock({ title: '物资验收列表', key: 'pj-accept', rows: pjScopeRows(D.genAcceptRows(), p), last: true,
           tip: '收验货 → 收料单据链路',
-          fields: [['结算月份'], ['结算周期'], ['结算明细类型'], ['分供商名称']],
-          more: [['物料分类'], ['责任人'], ['是否对账']] })) +
+          fields: [['验收日期'], ['分供商名称'], ['物料分类'], ['使用部位']],
+          more: [['收验货单号'], ['结算类型'], ['业务类型'], ['责任人']] })) +
       section('物资使用情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">物料领用金额分布</div>' +
