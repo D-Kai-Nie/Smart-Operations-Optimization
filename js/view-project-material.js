@@ -58,6 +58,7 @@
     P_COL('deliverCode', '发货单号', 150, { link: true }), P_COL('receiveCode', '收料单号', 150, { link: true }),
     P_COL('pickCode', '领料单号', 150, { link: true }), P_COL('orderCode', '订单编号', 150, { link: true }),
     P_COL('settleCode', '结算单号', 150, { link: true }),
+    P_COL('detailType', '结算类型', 120),
     P_COL('supplier', '分供商名称', 200),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 120), P_COL('matSmall', '物料小类', 120),
     P_COL('matDesc', '物料描述', 170), P_COL('brand', '品牌', 90),
@@ -66,18 +67,17 @@
     P_NUM('qty', '数量', 100), P_NUM('acceptQty', '验收数量', 110), P_NUM('pickQty', '领用数量', 110),
     P_COL('part', '使用部位', 120), P_COL('level1', '一级库', 130),
     P_COL('owner', '责任人', 90),
-    P_COL('detailType', '结算类型', 120),
     P_COL('date', '验收日期', 110)
   ];
   const PJ_ACCEPT_DEF = ['idx', 'acceptCode', 'deliverCode', 'receiveCode', 'pickCode', 'orderCode', 'settleCode',
-    'supplier', 'matSmall', 'matDesc', 'unit', 'qty', 'acceptQty', 'pickQty', 'part', 'date'];
+    'detailType', 'supplier', 'matSmall', 'matDesc', 'unit', 'qty', 'acceptQty', 'pickQty', 'part', 'date'];
 
   /* 分供商履约 */
 
   const PJ_SETTLE_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
     P_COL('acceptCode', '验收单号', 150, { sticky2: true, render: P_DOC('accept'), group: '基本信息' }),
-    P_COL('settleCode', '结算单号', 160, { render: P_DOC('settle'), group: '基本信息' }),
+    P_COL('settleCode', '单据号', 160, { render: P_DOC('settle'), group: '基本信息' }),
     P_COL('settleCycle', '结算周期', 110, { group: '基本信息' }),
     P_COL('detailType', '结算明细类型', 130, { group: '基本信息' }),
     P_COL('docCode', '单据编号', 140, { group: '基本信息' }),
@@ -110,7 +110,7 @@
   /* state2 领料 */
   const PJ_PICK_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('pickCode', '领料单号', 160, { sticky2: true, render: P_DOC('recon') }),
+    P_COL('pickCode', '单据号', 160, { sticky2: true, render: P_DOC('recon') }),
     P_COL('date', '领料日期', 110),
     P_COL('pickUnit', '领用单位', 190), P_COL('level1', '一级库', 130), P_COL('owner', '责任人', 100),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
@@ -126,7 +126,7 @@
   /* state3 退货 */
   const PJ_RETURN_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('returnCode', '退货单号', 160, { sticky2: true, render: P_DOC('returnSettle') }),
+    P_COL('returnCode', '单据号', 160, { sticky2: true, render: P_DOC('returnSettle') }),
     P_COL('date', '退货日期', 110),
     P_COL('supplier', '分供商名称', 220),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
@@ -142,7 +142,7 @@
   /* state4 盘点 */
   const PJ_INV_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('invCode', '盘点方案编号', 160, { sticky2: true, render: P_DOC('inv') }),
+    P_COL('invCode', '单据号', 160, { sticky2: true, render: P_DOC('inv') }),
     P_COL('date', '盘点日期', 110),
     P_COL('implOrg', '实施单位', 190), P_COL('invType', '盘点类型', 110), P_COL('scope', '盘点范围', 130),
     P_COL('warehouse', '库房名称', 130), P_COL('supplier', '分供商名称', 200),
@@ -156,7 +156,7 @@
   /* state5 调拨 */
   const PJ_TRANSFER_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('transferCode', '调拨单号', 160, { sticky2: true, render: P_DOC('transfer') }),
+    P_COL('transferCode', '单据号', 160, { sticky2: true, render: P_DOC('transfer') }),
     P_COL('date', '调拨日期', 110),
     P_COL('transferType', '调拨类型', 110),
     P_COL('outOrg', '调出公司', 190), P_COL('outImpl', '调出项目实施单位', 200),
@@ -175,7 +175,7 @@
   /* state6/7 闲置废旧物资处理 */
   const PJ_SCRAP_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('applyCode', '处理申请编号', 160, { sticky2: true, render: P_DOC('scrap') }),
+    P_COL('applyCode', '单据号', 160, { sticky2: true, render: P_DOC('scrap') }),
     P_COL('assetCode', '资产编号', 150, { render: P_DOC('asset') }), P_COL('batchCode', '批次编码', 160),
     P_COL('scrapType', '废宝类型', 110),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
@@ -272,8 +272,8 @@
       }).join('') + '</span>';
     /* 当前方向的单位放在首行，反向单位收进展开条件 */
     const transferFields = transferKind === 'out'
-      ? [['调拨日期'], ['调拨单号'], ['调出公司'], ['物料分类']]
-      : [['调拨日期'], ['调拨单号'], ['调入公司'], ['物料分类']];
+      ? [['调拨日期'], ['单据号'], ['调出公司'], ['物料分类']]
+      : [['调拨日期'], ['单据号'], ['调入公司'], ['物料分类']];
     const transferMore = transferKind === 'out'
       ? [['调入公司'], ['调出项目'], ['调入项目'], ['调出项目实施单位'], ['调入项目实施单位'],
         ['物料描述'], ['发起单位类型']]
@@ -343,22 +343,22 @@
         }).join('') + '</div>' +
         pjListBlock({ title: '物资领料列表', key: 'pj-pick', rows: pickRows,
           tip: '点击领料单号查看关联对账单',
-          fields: [['领料日期'], ['领料单号'], ['领用单位'], ['物料分类']],
+          fields: [['领料日期'], ['单据号'], ['领用单位'], ['物料分类']],
           more: [['使用部位'], ['责任人'], ['对账单号']] }) +
         pjListBlock({ title: '物资退货列表', key: 'pj-return', rows: returnRows,
           tip: '点击退货单号 / 是否结算查看关联结算单',
-          fields: [['退货日期'], ['退货单号'], ['退货类型'], ['物料分类']],
+          fields: [['退货日期'], ['单据号'], ['退货类型'], ['物料分类']],
           more: [['收货单号'], ['分供商名称'], ['合同'], ['结算单']] }) +
         pjListBlock({ title: '物资盘点列表', key: 'pj-inv', rows: invRows,
           tip: '点击盘点方案编号查看盘点单',
-          fields: [['盘点日期'], ['盘点单号'], ['实施单位'], ['物料分类']],
+          fields: [['盘点日期'], ['单据号'], ['实施单位'], ['物料分类']],
           more: [['盘点类型'], ['盘点范围'], ['供应商'], ['库房名称'], ['合同'], ['订单编号'], ['发货单号'],
             ['收料单号'], ['领料单号']] }) +
         pjListBlock({ title: '物资调拨台账', key: transferKey, rows: transferRows,
           tabs: transferTabs, fields: transferFields, more: transferMore }) +
         pjListBlock({ title: '闲置废旧物资处理台账', key: 'pj-scrap', rows: scrapRows, last: true,
           tip: '处理方式：销售 / 销毁',
-          fields: [['处理日期'], ['处理方案编号'], ['处理方式'], ['废宝类型']],
+          fields: [['处理日期'], ['单据号'], ['处理方式'], ['废宝类型']],
           more: [['处理记录编号'], ['处理人'], ['供应商'], ['收购方'], ['物料分类']] })) +
       section('项目结算情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
@@ -369,7 +369,7 @@
         '<span><i style="background:#2468F2"></i>结算金额（万元）</span>' +
         '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
         pjListBlock({ title: '项目结算明细列表', key: 'pj-settle', rows: settleRows, last: true,
-          fields: [['结算日期'], ['结算单'], ['供应商'], ['物料分类']],
+          fields: [['结算日期'], ['单据号'], ['供应商'], ['物料分类']],
           more: [['合同'], ['合同签订日期'], ['是否办理总结算'], ['结算单状态']],
           height: 420 }));
   }

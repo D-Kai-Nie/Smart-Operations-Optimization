@@ -75,6 +75,7 @@
       case '编制人': case '责任人': case '使用人': return D.DICT.people.operators5;
       case '结算周期': return ['月结30天', '月结60天', '季度结算', '节点结算'];
       case '结算明细类型': return D.detailTypes;
+      case '结算类型': return ['物资', '混凝土', '租赁', '资产'];
       case '是否对账': return ['已对账', '未对账'];
       case '资产状态': return D.DICT.assetStatuses;
       /* 调拨 / 处置台账沿用历史值域；资产台账通过显式 options 传固定 / 非固定 */

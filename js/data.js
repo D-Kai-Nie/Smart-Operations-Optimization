@@ -1074,7 +1074,7 @@ window.APP = window.APP || {};
         settleCode: 'JS' + (20260000 + i * 23),
         settleMonth: '2026-0' + (1 + i % 9),
         settleCycle: ['月结30天', '月结60天', '季度结算'][i % 3],
-        detailType: ['正常结算', '退货结算', '领料结算', '调拨结算'][i % 4]
+        detailType: ['物资', '混凝土', '租赁', '资产'][i % 4]
       };
     });
   };
