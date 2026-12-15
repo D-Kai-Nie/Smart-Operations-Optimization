@@ -88,7 +88,10 @@
       case '合作年限': return ['1年以内', '1-3年', '3-5年', '5年以上'];
       /* Axure《项目驾驶舱》各列表筛选条（物资 / 资产页签） */
       case '供应商': case '收购方': return D.suppliers.slice(0, 30).map(function (x) { return x.name; });
-      case '退货类型': return ['质量退货', '规格退货', '多发货退货', '项目变更退货'];
+      case '退货类型': return ['协商退货', '不合格退货'];
+      case '巡检类型': return ['定期', '不定期'];
+      case '巡检范围': return ['全部', '指定分包商'];
+      case '检查项': return ['材料堆场', '在规划区内堆放', '施工作业面', '其他'];
       case '调拨类型': return D.DICT.assetTransferDirections;
       case '调出公司': case '调入公司': return D.orgs.map(function (x) { return x.name; });
       case '调出项目实施单位': case '调入项目实施单位':

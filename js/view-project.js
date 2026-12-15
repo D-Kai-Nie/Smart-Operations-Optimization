@@ -14,6 +14,7 @@
     tab: 'purchase',                 // 采购 / 物资 / 分供商 / 资产
     planKind: 'day',                 // 需用计划默认打开日常计划
     transferKind: 'out',             // 物资调拨默认展示调出
+    usageKind: 'pick',               // 物资使用情况默认展示领料
     matBig: '', matMid: '', matSmall: '',
     settleView: 'chart',
     contractPage: 1,                 // 合同明细分析当前页
@@ -213,6 +214,7 @@
     '处理记录编号': 'applyCode', '分供商': 'name', '分供商名称': 'supplier', '供应商': 'supplier',
     '合同': 'contractCode', '合同单号': 'contractCode', '收货单号': 'receiveCode',
     '关联收货单号': 'receiveCode', '领料单号': 'pickCode', '对账单号': 'checkCode',
+    '领用对账单号': 'checkCode',
     '处理日期': 'date', '退货日期': 'date', '结算日期': 'date', '合同签订日期': 'date',
     '调拨申请时间': 'applyDate', '调拨完成时间': 'transferDate', '处置日期': 'disposeDate',
     '是否办理总结算': 'isFinalSettle', '其他采购属性': 'otherAttr', '达处置条件': 'condition',
@@ -414,8 +416,8 @@
         list = [p.name];
       }
     }
-    /* 日期类查询条件统一用「开始 ~ 结束」区间控件（各列表单据时间） */
-    if (!list && /日期$/.test(label)) {
+    /* 日期类查询条件统一用「开始 ~ 结束」区间控件（各列表单据时间；「巡检时间」同样是时间区间） */
+    if (!list && (/日期$/.test(label) || label === '巡检时间')) {
       const parts = String(value || '').split('~');
       const start = (parts[0] || '').trim();
       const end = (parts[1] || '').trim();
@@ -489,32 +491,48 @@
       }).join('') + '</div>';
   }
   const PJ_DOC_KINDS = {
-    recon: { title: '领料关联对账单', hint: '由领料单发起的对账记录，对账后方可进入结算流程。',
-      rows: function (c) { return [['对账单号', 'DZ' + c.slice(2)], ['关联领料单号', c], ['对账状态', '已对账'],
-        ['对账日期', '2026-03-18'], ['对账人', '李彬 （800120）'], ['差异数量', '0']]; } },
+    recon: { title: '领用对账单', hint: '由领料单发起的对账记录，对账后方可进入结算流程。',
+      rows: function (c) { return [['领用对账单号', c], ['对账单类型', '分包领用对账单'], ['对账状态', '已对账'],
+        ['对账日期', '2026-12-15'], ['对账人', '李彬 （800120）'], ['差异数量', '0']]; } },
+    'return': { title: '退货单', hint: '退货单由项目物资员发起，冲减原收料与结算数量。',
+      rows: function (c) { return [['退货单号', c], ['退货类型', '协商退货'], ['关联收货单号', 'GR-20261214-58856'],
+        ['退货日期', '2026-12-15'], ['退货数量', '12.00'], ['退货单价', '26.00'], ['退货金额', '312.00']]; } },
     returnSettle: { title: '退货关联结算单', hint: '退货单冲减原结算单金额，退货数量与结算数量需一致。',
-      rows: function (c) { return [['结算单号', 'JS' + c.slice(2)], ['关联退货单号', c], ['结算单状态', '已生效'],
-        ['结算月份', '2026-03'], ['冲减金额', '—'], ['结算人', '孙倩 （800236）']]; } },
+      rows: function (c) {
+        const tp = c.indexOf('HNTJS') > 0 ? '混凝土' : c.indexOf('ZLJS') > 0 ? '租赁' :
+          c.indexOf('ZCJS') > 0 ? '资产' : '物资';
+        return [['结算单号', c], ['结算类型', tp], ['关联退货单号', 'TH-20261215-08104'], ['结算单状态', '已生效'],
+          ['结算月份', '2026-12'], ['结算人', '孙倩 （800236）']];
+      } },
     pick: { title: '领料单', hint: '领料单由项目物资员在移动端发起，出库后自动回写库存。',
       rows: function (c) { return [['领料单号', c], ['领用单位', '一分公司'], ['一级库', '局本级库'],
-        ['责任人', '李彬'], ['领用数量', '86.00'], ['验收数量', '85.14'], ['是否对账', '已对账']]; } },
+        ['责任人', '李彬'], ['领用数量', '86.00'], ['领用对账单号', 'ZJBJ-FBDZ-20261215-03193']]; } },
     receive: { title: '收料单', hint: '收货过磅后生成收料单，作为结算的数量依据。',
       rows: function (c) { return [['收料单号', c], ['业务类型', '采购入库'], ['收料日期', '2026-03-06'],
         ['收料人', '张伟'], ['收料数量', '20 + 已入库'], ['质检结论', '合格']]; } },
     deliver: { title: '发货单', hint: '分供商发货后同步至平台，与收料单按订单编号关联。',
-      rows: function (c) { return [['发货单号', c], ['订单编号', 'DD2026000019'], ['分供商', '渝丰科技股份有限公司'],
+      rows: function (c) { return [['发货单号', c], ['订单编号', 'PO-20261215-489453'], ['分供商', '渝丰科技股份有限公司'],
         ['发货日期', '2026-03-04'], ['车牌号', '皖A·8F216']]; } },
     accept: { title: '验收单', hint: '验收单记录进场验收的数量、质量与随行资料。',
       rows: function (c) { return [['验收单号', c], ['验收状态', '已验收'], ['验收日期', '2026-03-06'],
         ['验收结论', '合格'], ['验收人', '李彬'], ['资料附件', '材质证明 ×1、合格证 ×1']]; } },
     inv: { title: '盘点单', hint: '盘点方案下的盘点记录，盘盈盘亏写入库存调整单。',
-      rows: function (c) { return [['盘点方案编号', c], ['盘点类型', '全盘'], ['盘点范围', '全部库房'],
-        ['账面数量', '1,200.00'], ['实盘数量', '1,186.00'], ['盘亏数量', '14.00'], ['盘点状态', '已完成']]; } },
+      rows: function (c) { return [['盘点单号', c], ['盘点类型', '全盘'], ['盘点范围', '全部库房'],
+        ['账面数量', '1,200.00'], ['实有数', '1,191.60'], ['盘点组长', '李彬（101A0110）'], ['盘点状态', '已完成']]; } },
+    inspectPlan: { title: '物资巡检计划', hint: '巡检计划按「定期 / 不定期」发起，覆盖全部或指定分包商范围。',
+      rows: function (c) { return [['巡检计划号', c], ['巡检类型', '定期'], ['巡检范围', '全部'],
+        ['巡检时间', '2026-12-21~2026-12-27'], ['申请人', '赵云钟'], ['巡检状态', '已完成']]; } },
+    inspectRect: { title: '整改通知单', hint: '巡检发现的整改事项按检查项归类，需在要求完成日期前闭环。',
+      rows: function (c) { return [['整改编号', c], ['检查项', '材料堆场'], ['整改项', '翻板滤池外架拆除后未及时清理'],
+        ['整改要求完成日期', '2026-12-15'], ['整改状态', '待整改']]; } },
+    claim: { title: '索赔单', hint: '巡检整改未按期闭环或造成损失的，按合同约定发起索赔。',
+      rows: function (c) { return [['索赔单号', c], ['索赔类型', '质量索赔'], ['关联整改编号', 'ZGTZ20261215-898'],
+        ['索赔金额（元）', '12,600.00'], ['索赔状态', '审批中'], ['申请人', '赵云钟']]; } },
     transfer: { title: '调拨单', hint: '调出方发起 → 调入方验收，双方合计口径保持一致。',
       rows: function (c) { return [['调拨单号', c], ['调拨类型', '调出'], ['申请数量', '60.00'],
         ['调出发货数量', '58.80'], ['调入验收数量', '57.60'], ['发起单位类型', '三级单位'], ['调拨状态', '已完成']]; } },
     scrap: { title: '闲废物资处理单', hint: '经审批后的废旧物资方可销售或销毁。',
-      rows: function (c) { return [['处理申请编号', c], ['废宝类型', '废钢筋'], ['处理方式', '销售'],
+      rows: function (c) { return [['处理单号', c], ['废宝类型', '废钢筋'], ['处理方式', '销售'],
         ['处理数量', '12.00'], ['销售单价', '1,200.00'], ['收购方', '废宝回收有限公司'], ['处理人', '李彬']]; } },
     assetTransfer: { title: '资产调拨单', hint: '资产调拨同时结转原值、已摊折旧与净值。',
       rows: function (c) { return [['资产调拨单号', c], ['资产状态', '在用'], ['调出公司', '中国建筑第八工程局有限公司'],
@@ -744,7 +762,7 @@
             color: '#D0021B', type: 'line', axis: 'right', unit: '%' }
         ]
       }, {
-        height: 230, yDigits: 0, yUnit: '', yMax: Math.ceil(maxV * 1.8),
+        height: 230, yDigits: 0, yUnit: '', yMax: opts.yMax != null ? opts.yMax : Math.ceil(maxV * 1.8),
         y2Max: maxPct, dataLabels: true, dataLabelUnit: !!opts.units,
         barLabelSize: 9, barLabelInside: true,
         barLabelInsideMin: opts.units ? 10 : (opts.labelInsideMin || 18),
@@ -785,6 +803,12 @@
         units: x[3] ? null : rows.map(function (r) { return r.unit; })
       });
     });
+    /* 物资巡检：按检查项统计整改事项（整改单条数），量级小、取整刻度（步长 2） */
+    const inspectAll = D.projectShared.pjUsageDist('inspect');
+    const inspectMaxV = inspectAll.reduce(function (a, r) { return Math.max(a, r.value); }, 0);
+    const inspectYMax = inspectMaxV <= 4 ? 8 : (inspectMaxV <= 6 ? 10 : Math.ceil(inspectMaxV * 1.8 / 5) * 5);
+    pjShareChart(root.querySelector('#pjInspectDist'), inspectAll, '整改事项', '项',
+      { total: pjUsageTotal(inspectAll), yMax: inspectYMax });
     /* 项目结算：按物料小类汇总含税结算金额 + 占比 */
     const settleAll = D.projectShared.pjUsageDist('settle');
     pjShareChart(root.querySelector('#pjSettleDist'), settleAll.slice(0, 8), '结算金额', '万元',
@@ -838,6 +862,11 @@
       if (tk) {
         PS.transferKind = tk.getAttribute('data-tkind');
         pjPageOf('pj-transfer-out').page = 1; pjPageOf('pj-transfer-in').page = 1;
+        D.render(); return;
+      }
+      const uk = t.closest('[data-usagekind] [data-ukind]');
+      if (uk) {
+        PS.usageKind = uk.getAttribute('data-ukind');
         D.render(); return;
       }
       /* 资产调拨 / 资产处置：同一区块内切换一张表（Axure 是页签 + 宽表） */

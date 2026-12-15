@@ -111,53 +111,58 @@
   /* state2 领料 */
   const PJ_PICK_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('pickCode', '单据号', 160, { sticky2: true, render: P_DOC('recon') }),
+    P_COL('pickCode', '单据号', 160, { sticky2: true, render: P_DOC('pick') }),
     P_COL('date', '领料日期', 110),
     P_COL('pickUnit', '领用单位', 190), P_COL('level1', '一级库', 130), P_COL('owner', '责任人', 100),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
     P_COL('matDesc', '物料描述', 200), P_COL('brand', '品牌', 100),
     P_COL('bizType', '业务类型', 110), P_COL('unit', '计量单位', 90),
     P_COL('otherAttr', '其他采购属性', 120), P_COL('part', '使用部位', 120),
-    P_NUM('qty', '领用数量', 110), P_NUM('acceptQty', '验收数量', 110),
-    P_COL('isRecon', '是否对账', 110, { render: P_DOC('recon') })
+    P_NUM('qty', '领用数量', 110),
+    P_COL('checkCode', '领用对账单号', 210, { render: P_DOC('recon') })
   ];
   const PJ_PICK_DEF = ['idx', 'pickCode', 'date', 'pickUnit', 'level1', 'matSmall', 'matDesc',
-    'unit', 'qty', 'acceptQty', 'isRecon'];
+    'unit', 'qty', 'checkCode'];
 
-  /* state3 退货 */
+  /* state3 退货：是否结算 —— 已结算直接展示结算单号（可点查看关联结算单），未结算为纯文本 */
+  const renderReturnSettle = function (v, r) {
+    if (v === '已结算' && r && r.settleCode) return P_DOC('returnSettle')(r.settleCode);
+    return esc(v || '未结算');
+  };
   const PJ_RETURN_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('returnCode', '单据号', 160, { sticky2: true, render: P_DOC('returnSettle') }),
+    P_COL('returnCode', '单据号', 160, { sticky2: true, render: P_DOC('return') }),
     P_COL('date', '退货日期', 110),
     P_COL('supplier', '分供商名称', 220),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
     P_COL('matDesc', '物料描述', 200), P_COL('unit', '计量单位', 90),
     P_NUM('qty', '退货数量', 110),
-    P_COL('receiveCode', '关联收货单号', 150, { render: P_DOC('receive') }),
-    P_NUM('returnAmt', '退货金额', 120), P_NUM('receiveQty', '收货数量', 110), P_NUM('returnPrice', '退货单价', 110),
-    P_COL('isSettled', '是否结算', 110, { render: P_DOC('returnSettle') }), P_COL('returnType', '退货类型', 130)
+    P_NUM('returnAmt', '退货金额', 120), P_NUM('returnPrice', '退货单价', 110),
+    P_COL('receiveCode', '关联收货单号', 150, { render: P_DOC('receive') }), P_NUM('receiveQty', '收货数量', 110),
+    P_COL('isSettled', '是否结算', 180, { render: renderReturnSettle }), P_COL('returnType', '退货类型', 130)
   ];
   const PJ_RETURN_DEF = ['idx', 'returnCode', 'date', 'supplier', 'matSmall', 'matDesc', 'unit',
-    'qty', 'returnAmt', 'returnType', 'isSettled'];
+    'qty', 'returnAmt', 'returnPrice', 'receiveCode', 'receiveQty', 'returnType', 'isSettled'];
 
   /* state4 盘点 */
   const PJ_INV_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('invCode', '单据号', 160, { sticky2: true, render: P_DOC('inv') }),
+    P_COL('invCode', '单据号', 180, { sticky2: true, render: P_DOC('inv') }),
     P_COL('date', '盘点日期', 110),
     P_COL('implOrg', '实施单位', 190), P_COL('invType', '盘点类型', 110), P_COL('scope', '盘点范围', 130),
     P_COL('warehouse', '库房名称', 130), P_COL('supplier', '分供商名称', 200),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
     P_COL('matDesc', '物料描述', 200), P_COL('brand', '品牌', 100),
-    P_NUM('bookQty', '账面数量', 110), P_COL('otherAttr', '其他采购属性', 120), P_COL('unit', '计量单位', 90)
+    P_NUM('bookQty', '账面数量', 110), P_NUM('actualQty', '实有数', 110),
+    P_COL('leader', '盘点组长', 160), P_COL('otherAttr', '其他采购属性', 120), P_COL('unit', '计量单位', 90)
   ];
   const PJ_INV_DEF = ['idx', 'invCode', 'date', 'implOrg', 'invType', 'scope', 'warehouse',
-    'matSmall', 'matDesc', 'unit', 'bookQty'];
+    'matSmall', 'matDesc', 'unit', 'bookQty', 'actualQty', 'leader'];
 
   /* state5 调拨 */
   const PJ_TRANSFER_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('transferCode', '单据号', 160, { sticky2: true, render: P_DOC('transfer') }),
+    P_COL('transferCode', '单据号', 170, { sticky2: true, render: P_DOC('transfer') }),
     P_COL('date', '调拨日期', 110),
     P_COL('transferType', '调拨类型', 110),
     P_COL('outOrg', '调出公司', 190), P_COL('outImpl', '调出项目实施单位', 200),
@@ -176,7 +181,7 @@
   /* state6/7 闲置废旧物资处理 */
   const PJ_SCRAP_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('applyCode', '单据号', 160, { sticky2: true, render: P_DOC('scrap') }),
+    P_COL('applyCode', '单据号', 180, { sticky2: true, render: P_DOC('scrap') }),
     P_COL('assetCode', '资产编号', 150, { render: P_DOC('asset') }), P_COL('batchCode', '批次编码', 160),
     P_COL('scrapType', '废宝类型', 110),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 140), P_COL('matSmall', '物料小类', 120),
@@ -188,6 +193,29 @@
   ];
   const PJ_SCRAP_DEF = ['idx', 'applyCode', 'scrapType', 'matSmall', 'matDesc', 'unit',
     'qty', 'way', 'amt', 'buyer', 'date', 'handler'];
+
+  /* state8 物资巡检（字段对照《物资巡检列表字段1 / 2.png》：巡检计划 + 整改单 + 是否索赔）
+     是否索赔：无索赔为纯文本「无索赔」；有索赔直接展示索赔单号（可点查看索赔单） */
+  const renderInspectClaim = function (v) {
+    if (v) return P_DOC('claim')(v);
+    return esc('无索赔');
+  };
+  const PJ_INSPECT_COLS = [
+    P_COL('idx', '序号', 56, { sticky: true }),
+    P_COL('planCode', '巡检计划号', 190, { sticky2: true, render: P_DOC('inspectPlan') }),
+    P_COL('planType', '巡检类型', 100),
+    P_COL('scope', '巡检范围', 120),
+    P_COL('inspectTime', '巡检时间', 210),
+    P_COL('applicant', '申请人', 100),
+    P_COL('rectifyCode', '整改编号', 180, { render: P_DOC('inspectRect') }),
+    P_COL('checkItem', '检查项', 130),
+    P_COL('rectifyDesc', '整改项', 260),
+    P_COL('rectifyUnit', '整改单位', 200),
+    P_COL('rectifyDate', '整改要求完成日期', 150),
+    P_COL('claimCode', '是否索赔', 150, { render: renderInspectClaim })
+  ];
+  const PJ_INSPECT_DEF = ['idx', 'planCode', 'planType', 'scope', 'inspectTime', 'applicant',
+    'rectifyCode', 'checkItem', 'rectifyDesc', 'rectifyUnit', 'rectifyDate', 'claimCode'];
 
   /* 资产调拨（列表字段选择-资源+资产 state1） */
 
@@ -223,17 +251,21 @@
     transfer: { key: 'amtNoTax', scale: 1e4, unit: '万元' },
     scrap: { key: 'amt', scale: 1e4, unit: '万元' },
     /* 项目结算按物料小类统计含税结算金额 */
-    settle: { key: 'amtTax', scale: 1e4, unit: '万元' }
+    settle: { key: 'amtTax', scale: 1e4, unit: '万元' },
+    /* 物资巡检：按检查项统计整改事项（整改单条数） */
+    inspect: { dim: 'checkItem', count: true, scale: 1, unit: '项' }
   };
   function pjUsageDist(kind) {
     const src = PJ_USAGE_ROWS[kind] || [];
     const cfg = PJ_USAGE_METRIC[kind] || PJ_USAGE_METRIC.pick;
     const m = {}, units = {};
     src.forEach(function (r) {
-      /* 领用图按领用单位统计（含「项目部领用」，其余单位与领料列表一致）；其他图仍按物料小类 */
-      const k = kind === 'pick' ? r.pickUnit : r.matSmall;
+      /* 领用图按领用单位统计（含「项目部领用」，其余单位与领料列表一致）；
+         退货图按退货对象（分供商，与退货列表「分供商名称」同源）；
+         巡检图按检查项统计整改事项（横坐标「整改事项」）；其他图仍按物料小类 */
+      const k = cfg.dim ? r[cfg.dim] : (kind === 'pick' ? r.pickUnit : kind === 'ret' ? r.supplier : r.matSmall);
       if (!k) return;
-      m[k] = (m[k] || 0) + (r[cfg.key] || 0);
+      m[k] = (m[k] || 0) + (cfg.count ? 1 : (r[cfg.key] || 0));
       units[k] = cfg.unit || r.unit || D.material.unitOf(k);
     });
     return Object.keys(m).map(function (k) {
@@ -260,6 +292,7 @@
     const planCols = D.colsOf(planKey, planAllCols, planDef);
     const pickRows = pjScopeRows(D.genPickRows(), p), returnRows = D.genReturnRows(),
       invRows = pjScopeRows(D.genInventoryRows(), p), scrapRows = D.genScrapRows();
+    const inspectRows = D.genInspectRows();
     const settleRows = pjScopeRows(D.genSettleRows(30), p);
     /* 调拨台账按方向拆成 调出 / 调入 两个页签：列表只取当前方向，统计图仍看全量 */
     const transferAll = pjScopeRows(D.genTransferRows(), p);
@@ -284,7 +317,56 @@
         ['物料描述'], ['发起单位类型']];
     /* 图表与列表同源，避免图表另取一套未按项目收口的数据 */
     PJ_USAGE_ROWS = { pick: pickRows, ret: returnRows, inv: invRows,
-      transfer: transferAll, scrap: scrapRows, settle: settleRows };
+      transfer: transferAll, scrap: scrapRows, inspect: inspectRows, settle: settleRows };
+    /* 物资使用情况：六个子区块按 tab 聚合，每个 tab = 上图 / 中查询 / 下表 */
+    const usageKinds = ['pick', 'ret', 'inv', 'transfer', 'scrap', 'inspect'];
+    const usageKind = usageKinds.indexOf(PS.usageKind) >= 0 ? PS.usageKind : 'pick';
+    const usageTabs = '<div class="dsc-tabs pj-usage-tabs" data-usagekind>' +
+      [['pick', '物资领料'], ['ret', '物资退货'], ['inv', '物资盘点'],
+        ['transfer', '物资调拨'], ['scrap', '闲置废旧处理'], ['inspect', '物资巡检']].map(function (t) {
+        return '<div class="dsc-tabs__item' + (usageKind === t[0] ? ' dsc-tabs__item--active' : '') +
+          '" data-ukind="' + t[0] + '">' + t[1] + '</div>';
+      }).join('') + '</div>';
+    const usageChartCard = function (id, title, extra, series) {
+      return '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
+        '<div class="dsc-card__title">' + esc(title) + '</div>' +
+        '<div class="dsc-card__extra">' + esc(extra) + '</div></div>' +
+        '<div class="dsc-card__body"><div class="dsc-chart" id="' + id + '" style="height:230px"></div>' +
+        '<div class="ck-legend">' +
+        '<span><i style="background:#2468F2"></i>' + esc(series) + '</span>' +
+        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>';
+    };
+    const usageBlocks = {
+      pick: usageChartCard('pjPickSmall', '物料领用金额分布', '按领用单位 · 金额（万元）', '领用金额（万元）') +
+        pjListBlock({ title: '物资领料列表', key: 'pj-pick', rows: pickRows, last: true,
+          tip: '点击单号查看领料单 / 领用对账单',
+          fields: [['领料日期'], ['单据号'], ['领用单位'], ['物料分类']],
+          more: [['使用部位'], ['责任人'], ['领用对账单号']] }),
+      ret: usageChartCard('pjReturnDist', '物资退货金额分布', '按退货对象（分供商）', '退货金额（元）') +
+        pjListBlock({ title: '物资退货列表', key: 'pj-return', rows: returnRows, last: true,
+          tip: '点击退货单号查看退货单；已结算的结算单号可查看关联结算单',
+          fields: [['退货日期'], ['单据号'], ['退货类型'], ['物料分类']],
+          more: [['收货单号'], ['分供商名称'], ['合同'], ['结算单']] }),
+      inv: usageChartCard('pjInvDist', '物资盘点数量分布', '按物料小类', '盘点数量') +
+        pjListBlock({ title: '物资盘点列表', key: 'pj-inv', rows: invRows, last: true,
+          tip: '点击单据号查看盘点单',
+          fields: [['盘点日期'], ['单据号'], ['实施单位'], ['物料分类']],
+          more: [['盘点类型'], ['盘点范围'], ['供应商'], ['库房名称'], ['合同'], ['订单编号'], ['发货单号'],
+            ['收料单号'], ['领料单号']] }),
+      transfer: usageChartCard('pjTransferDist', '物资调拨金额分布', '按物料小类', '调拨金额（万元）') +
+        pjListBlock({ title: '物资调拨台账', key: transferKey, rows: transferRows,
+          tabs: transferTabs, fields: transferFields, more: transferMore, last: true }),
+      scrap: usageChartCard('pjScrapDist', '闲置废旧物资处置金额分布', '按物料小类', '处置金额（万元）') +
+        pjListBlock({ title: '闲置废旧物资处理台账', key: 'pj-scrap', rows: scrapRows, last: true,
+          tip: '处理方式：销售 / 销毁',
+          fields: [['处理日期'], ['单据号'], ['处理方式'], ['废宝类型']],
+          more: [['处理记录编号'], ['处理人'], ['供应商'], ['收购方'], ['物料分类']] }),
+      inspect: usageChartCard('pjInspectDist', '物资巡检整改事项分布', '按检查项 · 整改事项（项）', '整改事项（项）') +
+        pjListBlock({ title: '物资巡检列表', key: 'pj-inspect', rows: inspectRows, last: true,
+          tip: '点击巡检计划号 / 整改编号 / 索赔单号查看详情',
+          fields: [['巡检时间'], ['巡检计划号'], ['检查项'], ['巡检类型']],
+          more: [['巡检范围'], ['申请人'], ['整改编号'], ['整改要求完成日期'], ['是否索赔']] })
+    };
     /* 区块名与 Axure《项目驾驶舱 › 物资页签》的区块标题（fs=20）逐字对齐：
        物资计划情况 → 物资验收情况 → 物资使用情况 → 项目结算情况 */
     return section('物资计划情况',
@@ -323,46 +405,7 @@
           tip: '收验货 → 收料单据链路',
           fields: [['验收日期'], ['分供商名称'], ['物料分类'], ['使用部位']],
           more: [['验收单号'], ['结算类型'], ['业务类型'], ['责任人']] })) +
-      section('物资使用情况',
-        '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
-        '<div class="dsc-card__title">物料领用金额分布</div>' +
-        '<div class="dsc-card__extra">按领用单位 · 金额（万元）</div></div>' +
-        '<div class="dsc-card__body"><div class="dsc-chart" id="pjPickSmall" style="height:230px"></div>' +
-        '<div class="ck-legend">' +
-        '<span><i style="background:#2468F2"></i>领用金额（万元）</span>' +
-        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
-        '<div class="dsc-split dsc-split--2 u-mb-lg pj-usage-grid">' +
-        [['pjReturnDist', '物资退货金额分布', '退货金额（元）'],
-          ['pjInvDist', '物资盘点数量分布', '盘点数量'],
-          ['pjTransferDist', '物资调拨金额分布', '调拨金额（万元）'],
-          ['pjScrapDist', '闲置废旧物资处置金额分布', '处置金额（万元）']].map(function (x) {
-          return '<div class="dsc-card"><div class="dsc-card__header">' +
-            '<div class="dsc-card__title">' + x[1] + '</div>' +
-            '<div class="dsc-card__extra">按物料小类</div></div>' +
-            '<div class="dsc-card__body"><div class="dsc-chart" id="' + x[0] + '" style="height:230px"></div>' +
-            '<div class="ck-legend">' +
-            '<span><i style="background:#2468F2"></i>' + x[2] + '</span>' +
-            '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>';
-        }).join('') + '</div>' +
-        pjListBlock({ title: '物资领料列表', key: 'pj-pick', rows: pickRows,
-          tip: '点击领料单号查看关联对账单',
-          fields: [['领料日期'], ['单据号'], ['领用单位'], ['物料分类']],
-          more: [['使用部位'], ['责任人'], ['对账单号']] }) +
-        pjListBlock({ title: '物资退货列表', key: 'pj-return', rows: returnRows,
-          tip: '点击退货单号 / 是否结算查看关联结算单',
-          fields: [['退货日期'], ['单据号'], ['退货类型'], ['物料分类']],
-          more: [['收货单号'], ['分供商名称'], ['合同'], ['结算单']] }) +
-        pjListBlock({ title: '物资盘点列表', key: 'pj-inv', rows: invRows,
-          tip: '点击盘点方案编号查看盘点单',
-          fields: [['盘点日期'], ['单据号'], ['实施单位'], ['物料分类']],
-          more: [['盘点类型'], ['盘点范围'], ['供应商'], ['库房名称'], ['合同'], ['订单编号'], ['发货单号'],
-            ['收料单号'], ['领料单号']] }) +
-        pjListBlock({ title: '物资调拨台账', key: transferKey, rows: transferRows,
-          tabs: transferTabs, fields: transferFields, more: transferMore }) +
-        pjListBlock({ title: '闲置废旧物资处理台账', key: 'pj-scrap', rows: scrapRows, last: true,
-          tip: '处理方式：销售 / 销毁',
-          fields: [['处理日期'], ['单据号'], ['处理方式'], ['废宝类型']],
-          more: [['处理记录编号'], ['处理人'], ['供应商'], ['收购方'], ['物料分类']] })) +
+      section('物资使用情况', usageTabs + usageBlocks[usageKind]) +
       section('项目结算情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">项目结算金额分布</div>' +
@@ -388,6 +431,7 @@
   D.projectLists['pj-transfer-out'] = { cols: PJ_TRANSFER_COLS, def: PJ_TRANSFER_DEF, title: '物资调拨台账（调出）' };
   D.projectLists['pj-transfer-in'] = { cols: PJ_TRANSFER_COLS, def: PJ_TRANSFER_DEF, title: '物资调拨台账（调入）' };
   D.projectLists['pj-scrap'] = { cols: PJ_SCRAP_COLS, def: PJ_SCRAP_DEF, title: '闲置废旧物资处理台账' };
+  D.projectLists['pj-inspect'] = { cols: PJ_INSPECT_COLS, def: PJ_INSPECT_DEF, title: '物资巡检列表' };
   D.projectLists['pj-settle'] = { cols: PJ_SETTLE_COLS, def: PJ_SETTLE_DEF, title: '项目结算明细列表' };
   D.projectShared.pjPlanDist = pjPlanDist;
   D.projectShared.pjAcceptDist = pjAcceptDist;

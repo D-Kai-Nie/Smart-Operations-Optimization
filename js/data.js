@@ -20,6 +20,19 @@ window.APP = window.APP || {};
   D.round = round;
   D.seedRand = seedRand;
 
+  /* 物资单据编号规则（与业务单据样例一致）：
+     验收 QC- / 订单 PO- / 发货 DL- / 收料 GR- / 结算单按物资 / 混凝土 / 租赁 / 资产四类前缀 */
+  const SETTLE_DOC_RULE = {
+    '物资': ['ZJBJ-ZGJS-20261215-', 97899],
+    '混凝土': ['ZJBJ-HNTJS-20261215-', 79383],
+    '租赁': ['ZJBJ-ZLJS-20261215-', 30766],
+    '资产': ['ZJBJ-ZCJS-20261119-', 2180]
+  };
+  function settleDocNo(type, n) {
+    const r = SETTLE_DOC_RULE[type] || SETTLE_DOC_RULE['物资'];
+    return r[0] + String(r[1] + (n || 0) * 11).padStart(5, '0');
+  }
+
   /* ============================================================
      组织（BR-1：局 → 二级单位 → 三级单位 → 项目）
      ============================================================ */
@@ -810,8 +823,9 @@ window.APP = window.APP || {};
       const contractAmt = round(amt * between(rnd, 2, 12));
       const ordered = round(contractAmt * between(rnd, 0.2, 0.95));
       const settled = round(ordered * between(rnd, 0.2, 0.95) + amt);
+      const settleKind = ['物资', '混凝土', '租赁', '资产'][i % 4];
       return {
-        settleCode: 'JS' + (docBase + i * 17),
+        settleCode: settleDocNo(settleKind, Math.floor(i / 4)),
         org2: p.org, org3: p.subOrg, project: p.name, supplier: pick(rnd, D.suppliers).name,
         /* 领料单位：与资源管理同步的劳务 / 专业分包分供商，按行序稳定轮转，不额外消耗 RNG */
         pickUnit: D.subcontractSuppliers.length
@@ -834,10 +848,13 @@ window.APP = window.APP || {};
         settleCycle: pick(rnd, ['月结30天', '月结60天', '季度结算']),
         detailType: pick(rnd, ['正常结算', '退货结算', '领料结算', '调拨结算']),
         docCode: 'DJ' + (orderBase + i * 23),
-        acceptCode: 'YS' + (orderBase + i * 7), deliverCode: 'FH' + (orderBase + i * 11),
+        acceptCode: 'QC-20261215-' + String(8528 + i * 13).padStart(5, '0'),
+        deliverCode: 'DL-20261215-' + String(733052 + i * 113),
         date: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        contractCode: 'HT-' + (codeBase + i * 13), orderCode: 'DD' + (orderBase + i * 19),
-        receiveCode: 'SL' + (orderBase + i * 13), pickCode: 'LL' + (orderBase + i * 15),
+        contractCode: 'HT-' + (codeBase + i * 13),
+        orderCode: 'PO-20261215-' + String(489453 + i * 137),
+        receiveCode: 'GR-20261214-' + String(58856 + i * 17),
+        pickCode: 'SR-20261215-' + String(97118 + i * 13),
         matBig: D.material.big[Math.floor(rnd() * D.material.big.length)],
         matMid: D.material.mid[Math.floor(rnd() * D.material.mid.length)],
         matSmall: sm, matCode: 'WL' + (100000 + Math.floor(rnd() * 899999)),
@@ -1049,12 +1066,16 @@ window.APP = window.APP || {};
   };
 
   D.genAcceptRows = function () {
+    const types = ['物资', '混凝土', '租赁', '资产'];
     return genRows(12, function (i, rnd) {
       /* 验收单按 7 个物料小类轮转，保证小类分布图有真实的 2/1 笔差异，而不是 12 个单例 */
       const sm = D.material.small[(i % 7) * 8];
+      const detailType = types[i % 4];
       return {
-        acceptCode: 'YS' + (20260000 + i * 7), deliverCode: 'FH' + (20260000 + i * 11),
-        receiveCode: 'SL' + (20260000 + i * 13), orderCode: 'DD' + (20260000 + i * 19),
+        acceptCode: 'QC-20261215-' + String(8528 + i * 13).padStart(5, '0'),
+        orderCode: 'PO-20261215-' + String(489453 + i * 137),
+        deliverCode: 'DL-20261215-' + String(733052 + i * 113),
+        receiveCode: 'GR-20261214-' + String(58856 + i * 17),
         supplier: D.suppliers[i % D.suppliers.length].name,
         matSmall: sm, unit: D.material.unitOf(sm),
         qty: +(120 + i * 37.5).toFixed(2),
@@ -1064,7 +1085,7 @@ window.APP = window.APP || {};
         status: D.DICT.assetAcceptStatuses[i % 3],
         date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0'),
         /* Axure「物资页签 › 领料 / 结算明细」的其余字段 */
-        pickCode: 'LL' + (20260000 + i * 17),
+        pickCode: 'SR-20261215-' + String(97118 + i * 13),
         matBig: D.material.big[i % D.material.big.length], matMid: D.material.mid[i % D.material.mid.length],
         matDesc: sm + '（' + ['国标', '行标', '企标'][i % 3] + '）',
         brand: ['宝武', '沙钢', '海螺', '鞍钢', '马钢'][i % 5],
@@ -1075,10 +1096,10 @@ window.APP = window.APP || {};
         level1: ['一公司本级库', '局本级库', '二公司本级库'][i % 3],
         owner: D.DICT.people.core[i % 4],
         isRecon: i % 2 === 0 ? '已对账' : '未对账',
-        settleCode: 'JS' + (20260000 + i * 23),
+        settleCode: settleDocNo(detailType, Math.floor(i / 4)),
         settleMonth: '2026-0' + (1 + i % 9),
         settleCycle: ['月结30天', '月结60天', '季度结算'][i % 3],
-        detailType: ['物资', '混凝土', '租赁', '资产'][i % 4]
+        detailType: detailType
       };
     });
   };
@@ -1089,7 +1110,8 @@ window.APP = window.APP || {};
       const qty = +(86 + i * 22.4).toFixed(2);
       const price = +(28 + i * 12.6).toFixed(2);
       return {
-        pickCode: 'LL' + (20260000 + i * 15), receiveCode: 'SL' + (20260000 + i * 13),
+        pickCode: 'SR-20261215-' + String(97118 + i * 13),
+        receiveCode: 'GR-20261214-' + String(58856 + i * 17),
         /* Axure「物资页签 › 领料」字段 */
         pickUnit: ['一分公司', '二分公司', '安装分公司', '装饰分公司'][i % 4],
         level1: ['局本级库', '一公司本级库', '二公司本级库'][i % 3],
@@ -1100,7 +1122,8 @@ window.APP = window.APP || {};
         acceptQty: +(qty * 0.99).toFixed(2), isRecon: i % 2 === 0 ? '已对账' : '未对账',
         matBig: D.material.big[i % D.material.big.length],
         matMid: D.material.mid[i % D.material.mid.length],
-        deliverCode: 'FH' + (20260000 + i * 11), orderCode: 'DD' + (20260000 + i * 19),
+        deliverCode: 'DL-20261215-' + String(733052 + i * 113),
+        orderCode: 'PO-20261215-' + String(489453 + i * 137),
         contractCode: 'HT-' + (20250000 + i * 13),
         matDesc: sm + '（国标）', matSmall: sm, qty: qty, unit: D.material.unitOf(sm),
         part: ['主体结构', '基础工程', '装饰装修', '机电安装', '室外工程'][i % 5],
@@ -1109,7 +1132,8 @@ window.APP = window.APP || {};
         costPrice: round(price * 0.92), inPrice: round(price * 1.08),
         costDown: between(rnd, 3.2, 12.8), bargainDown: between(rnd, 1.8, 9.4), benefit: between(rnd, 18.5, 52.4),
         brand: ['宝武', '沙钢', '海螺', '鞍钢', '马钢'][i % 5],
-        checkCode: 'DZ' + (20260000 + i * 9),
+        /* 领用对账单号（分包领用对账单）：样例 ZJBJ-FBDZ-20261215-03193 */
+        checkCode: 'ZJBJ-FBDZ-20261215-' + String(3193 + i * 7).padStart(5, '0'),
         date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0')
       };
     });
@@ -1118,11 +1142,15 @@ window.APP = window.APP || {};
   D.genReturnRows = function () {
     return genRows(10, function (i, rnd) {
       const sm = D.material.small[i * 7 % D.material.small.length];
+      /* 退货单号样例 TH-20261215-08104；未结算行不生成结算单号 */
+      const settled = i % 3 !== 2;
+      const settleCode = settleDocNo(['物资', '混凝土', '租赁', '资产'][i % 4], Math.floor(i / 4));
       return {
-        returnCode: 'TH' + (20260000 + i * 13), receiveCode: 'SL' + (20260000 + i * 13),
+        returnCode: 'TH-20261215-' + String(8104 + i * 13).padStart(5, '0'),
+        receiveCode: 'GR-20261214-' + String(58856 + i * 17),
         supplier: D.suppliers[i % D.suppliers.length].name,
         matSmall: sm, qty: +(12 + i * 6.4).toFixed(2), unit: D.material.unitOf(sm),
-        settleCode: 'JS' + (202600000 + i * 17),
+        settleCode: settled ? settleCode : '',
         /* Axure「物资页签 › 退货」字段 */
         matBig: D.material.big[i % D.material.big.length],
         matMid: D.material.mid[i % D.material.mid.length],
@@ -1130,9 +1158,9 @@ window.APP = window.APP || {};
         receiveQty: +(20 + i * 9.6).toFixed(2),
         returnPrice: +(26 + i * 11.2).toFixed(2),
         returnAmt: +(12 * 26 + i * 168.4).toFixed(2),
-        isSettled: i % 3 === 0 ? '未结算' : '已结算',
-        returnType: ['质量退货', '规格退货', '多发货退货', '项目变更退货'][i % 4],
-        reason: ['规格不符', '质量不合格', '数量超发', '项目变更'][i % 4],
+        isSettled: settled ? '已结算' : '未结算',
+        returnType: ['协商退货', '不合格退货'][i % 2],
+        reason: ['规格不符', '质量不合格'][i % 2],
         date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0')
       };
     });
@@ -1141,12 +1169,17 @@ window.APP = window.APP || {};
   D.genInventoryRows = function () {
     return genRows(10, function (i, rnd) {
       const sm = D.material.small[i * 6 % D.material.small.length];
+      const bookQty = +(1200 + i * 186).toFixed(2);
+      /* 盘点单号样例 WKFPD-20261214-31685；实有数为账面数 ± 盘点差异；盘点组长带员工号（样例 101A0110） */
+      const leaderName = D.DICT.people.managers5[i % 5];
       return {
-        invCode: 'PD' + (20260000 + i * 5),
+        invCode: 'WKFPD-20261214-' + String(31685 + i * 13).padStart(5, '0'),
         invType: ['全盘', '半明盘', '暗盘'][i % 3],
         scope: ['全部库房', '现场料场', '周转材料库'][i % 3],
         warehouse: ['一号库', '二号库', '现场料场'][i % 3],
-        bookQty: +(1200 + i * 186).toFixed(2), unit: D.material.unitOf(sm),
+        bookQty: bookQty, actualQty: +(bookQty + (i % 2 ? 12.6 : -8.4)).toFixed(2),
+        leader: leaderName + '（101A' + String(110 + i).padStart(4, '0') + '）',
+        unit: D.material.unitOf(sm),
         /* Axure「物资页签 › 盘点」字段 */
         matBig: D.material.big[i % D.material.big.length],
         matMid: D.material.mid[i % D.material.mid.length],
@@ -1179,7 +1212,8 @@ window.APP = window.APP || {};
         priceNoTax: price, amtNoTax: round(qty * price), taxRate: 13,
         amtTax: round(qty * price * 1.13),
         brand: ['宝武', '沙钢', '海螺'][i % 3], unit: D.material.unitOf(sm),
-        transferCode: 'DB' + (20260000 + i * 9),
+        /* 调拨单号样例 SY-20261214-00001 */
+        transferCode: 'SY-20261214-' + String(1 + i * 7).padStart(5, '0'),
         /* 调拨单据时间：查询区间与默认列使用 */
         date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0')
       };
@@ -1198,12 +1232,59 @@ window.APP = window.APP || {};
         matMid: D.material.mid[i % D.material.mid.length],
         matSmall: D.material.small[(i * 4) % D.material.small.length],
         matDesc: D.material.small[(i * 4) % D.material.small.length] + '（废旧）',
-        applyCode: 'XF' + (20260000 + i * 11),
+        /* 废旧处理单据号样例 FJSQ-20261214-00005 */
+        applyCode: 'FJSQ-20261214-' + String(5 + i * 7).padStart(5, '0'),
         way: ['销售', '销毁'][i % 2],
         price: price, amt: round(qty * price),
         buyer: ['废宝回收有限公司', '循环资源利用中心', '再生资源公司'][i % 3],
         date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0'),
         handler: D.DICT.people.three[i % 3]
+      };
+    });
+  };
+
+  /* 物资巡检：字段与取值对照《物资巡检列表字段1 / 2.png》（巡检计划 + 整改单）。
+     以巡检计划为第一粒度：14 条计划中 10 条有整改、4 条无整改；10 条整改中 4 条已发起索赔、
+     6 条未索赔（无整改的计划同样按「无索赔」展示）；索赔单号样例 SP20261109-667 */
+  D.genInspectRows = function () {
+    const rows = [
+      ['XJJH-20261215-50319', '定期', '全部', '2026-12-21~2026-12-27', '赵云钟',
+        'ZGTZ20261215-898', '材料堆场', '翻板滤池外架拆除后未及时清理', '2026-12-15', 'SP20261109-667'],
+      ['XJJH-20261215-50318', '不定期', '指定分包商', '2026-12-15~2026-12-16', '库逸龙',
+        'ZGTZ20261215-897', '在规划区内堆放', '整改', '2026-12-15', ''],
+      ['XJJH-20261215-50317', '定期', '全部', '2026-12-15~2026-12-16', '蒋鹏',
+        '', '', '', '', '', ''],
+      ['XJJH-20261215-50316', '不定期', '指定分包商', '2026-12-15~2026-12-20', '李逸云',
+        'ZGTZ20261215-896', '施工作业面', '材料使用随意，粗放，增大损耗', '2026-12-17', 'SP20261110-681'],
+      ['XJJH-20261215-50315', '不定期', '指定分包商', '2026-12-15~2026-12-20', '王太锋',
+        'ZGTZ20261215-895', '材料堆场', '下雪钢筋材料未覆盖保护', '2026-12-16', ''],
+      ['XJJH-20261215-50314', '定期', '全部', '2026-12-15~2026-12-20', '张毅',
+        '', '', '', '', '', ''],
+      ['XJJH-20261215-50313', '不定期', '指定分包商', '2026-12-15~2026-12-20', '高玉瑞',
+        'ZGTZ20261215-894', '在规划区内堆放', '钢管放置在规定区域内', '2026-12-20', 'SP20261112-695'],
+      ['XJJH-20261215-50312', '定期', '指定分包商', '2026-12-15~2026-12-15', '许仁江',
+        'ZGTZ20261215-893', '施工作业面', '材料闲置，乱堆乱放', '2026-12-15', ''],
+      ['XJJH-20261215-50311', '定期', '指定分包商', '2026-12-15~2026-12-28', '蔺志宇',
+        '', '', '', '', '', ''],
+      ['XJJH-20261215-50310', '定期', '指定分包商', '2026-12-15~2026-12-21', '蔺志宇',
+        'ZGTZ20261215-892', '材料堆场', '使用完的材料码放标准未达标', '2026-12-15', ''],
+      ['XJJH-20261215-50309', '定期', '指定分包商', '2026-12-25~2026-12-25', '王士坤',
+        'ZGTZ20261215-891', '其他', '钢筋未及时回收', '2026-12-15', 'SP20261115-709'],
+      ['XJJH-20261215-50308', '定期', '指定分包商', '2026-12-24~2026-12-24', '王士坤',
+        '', '', '', '', '', ''],
+      ['XJJH-20261215-50307', '定期', '指定分包商', '2026-12-24~2026-12-24', '王士坤',
+        'ZGTZ20261215-890', '其他', '破损保护膜及时更换或者清理', '2026-12-15', ''],
+      ['XJJH-20261215-50306', '定期', '指定分包商', '2026-12-23~2026-12-23', '王士坤',
+        'ZGTZ20261215-888', '材料堆场', '管材未妥善放置', '2026-12-15', '']
+    ];
+    let rectIdx = 0;
+    return rows.map(function (r) {
+      /* 整改单位（分包商）：只有存在整改单的行才有值，无整改行为空 */
+      const rectifyUnit = r[5] ? D.suppliers[rectIdx++ % D.suppliers.length].name : '';
+      return {
+        planCode: r[0], planType: r[1], scope: r[2], inspectTime: r[3], applicant: r[4],
+        rectifyCode: r[5], checkItem: r[6], rectifyDesc: r[7], rectifyUnit: rectifyUnit, rectifyDate: r[8],
+        claimCode: r[9]
       };
     });
   };
