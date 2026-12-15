@@ -54,9 +54,9 @@
   /* 收验货 / 收料 / 领料 / 退货台账 */
   const PJ_ACCEPT_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('acceptCode', '收验货单号', 150, { sticky2: true, link: true }),
-    P_COL('deliverCode', '发货单号', 150, { link: true }), P_COL('receiveCode', '收料单号', 150, { link: true }),
-    P_COL('pickCode', '领料单号', 150, { link: true }), P_COL('orderCode', '订单编号', 150, { link: true }),
+    P_COL('acceptCode', '验收单号', 150, { sticky2: true, link: true }),
+    P_COL('orderCode', '订单编号', 150, { link: true }), P_COL('deliverCode', '发货单号', 150, { link: true }),
+    P_COL('receiveCode', '收料单号', 150, { link: true }), P_COL('pickCode', '领料单号', 150, { link: true }),
     P_COL('settleCode', '结算单号', 150, { link: true }),
     P_COL('detailType', '结算类型', 120),
     P_COL('supplier', '分供商名称', 200),
@@ -64,13 +64,14 @@
     P_COL('matDesc', '物料描述', 170), P_COL('brand', '品牌', 90),
     P_COL('bizType', '业务类型', 110), P_COL('attr', '其他采购属性', 120),
     P_COL('unit', '计量单位', 90),
-    P_NUM('qty', '数量', 100), P_NUM('acceptQty', '验收数量', 110), P_NUM('pickQty', '领用数量', 110),
+    P_NUM('qty', '订单数量', 100), P_NUM('deliverQty', '发货数量', 110),
+    P_NUM('acceptQty', '验收数量', 110), P_NUM('pickQty', '领用数量', 110),
     P_COL('part', '使用部位', 120), P_COL('level1', '一级库', 130),
     P_COL('owner', '责任人', 90),
     P_COL('date', '验收日期', 110)
   ];
-  const PJ_ACCEPT_DEF = ['idx', 'acceptCode', 'deliverCode', 'receiveCode', 'pickCode', 'orderCode', 'settleCode',
-    'detailType', 'supplier', 'matSmall', 'matDesc', 'unit', 'qty', 'acceptQty', 'pickQty', 'part', 'date'];
+  const PJ_ACCEPT_DEF = ['idx', 'acceptCode', 'orderCode', 'deliverCode', 'receiveCode', 'pickCode', 'settleCode',
+    'detailType', 'supplier', 'matSmall', 'matDesc', 'unit', 'qty', 'deliverQty', 'acceptQty', 'pickQty', 'part', 'date'];
 
   /* 分供商履约 */
 
@@ -321,7 +322,7 @@
         pjListBlock({ title: '物资验收列表', key: 'pj-accept', rows: pjScopeRows(D.genAcceptRows(), p), last: true,
           tip: '收验货 → 收料单据链路',
           fields: [['验收日期'], ['分供商名称'], ['物料分类'], ['使用部位']],
-          more: [['收验货单号'], ['结算类型'], ['业务类型'], ['责任人']] })) +
+          more: [['验收单号'], ['结算类型'], ['业务类型'], ['责任人']] })) +
       section('物资使用情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">物料领用金额分布</div>' +

@@ -1057,7 +1057,10 @@ window.APP = window.APP || {};
         receiveCode: 'SL' + (20260000 + i * 13), orderCode: 'DD' + (20260000 + i * 19),
         supplier: D.suppliers[i % D.suppliers.length].name,
         matSmall: sm, unit: D.material.unitOf(sm),
-        qty: +(120 + i * 37.5).toFixed(2), acceptQty: +(118 + i * 36.2).toFixed(2),
+        qty: +(120 + i * 37.5).toFixed(2),
+        /* 发货数量介于订单数量与验收数量之间（少量装车损耗） */
+        deliverQty: +((120 + i * 37.5) * 0.995).toFixed(2),
+        acceptQty: +(118 + i * 36.2).toFixed(2),
         status: D.DICT.assetAcceptStatuses[i % 3],
         date: '2026-0' + (1 + i % 9) + '-' + String(1 + i % 27).padStart(2, '0'),
         /* Axure「物资页签 › 领料 / 结算明细」的其余字段 */
