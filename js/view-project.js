@@ -346,7 +346,7 @@
     const unit = p.subOrg || p.org;
     const city = p.city || '';
     const wh = function (v) { return String(v || '').split('·').pop() || '一号库'; };
-    return (rows || []).map(function (r) {
+    return (rows || []).map(function (r, i) {
       const o = Object.assign({}, r);
       if ('project' in o) o.project = p.name;
       if ('projectCode' in o) o.projectCode = p.code;
@@ -354,7 +354,16 @@
       if ('org3' in o) o.org3 = unit;
       if ('org' in o && typeof o.org === 'string' && o.org.indexOf('|') >= 0) o.org = p.org + '|' + unit;
       if ('implOrg' in o) o.implOrg = unit;
-      if ('pickUnit' in o) o.pickUnit = o.part ? o.part + '施工队' : unit;
+      /* 领料单的领用单位在「项目部领用」与五个施工队之间轮转（各 2 条），
+         与领用金额图、领用单位筛选保持同一值域；需用计划的领用单位不参与该拆分 */
+      if ('pickUnit' in o) {
+        if (o.pickCode) {
+          o.pickUnit = ['项目部领用', '主体结构施工队', '基础工程施工队',
+            '装饰装修施工队', '机电安装施工队', '室外工程施工队'][i % 6];
+        } else {
+          o.pickUnit = o.part ? o.part + '施工队' : unit;
+        }
+      }
       if ('level1' in o) o.level1 = p.org + '本级库';
       if ('sourceOrg' in o) o.sourceOrg = p.org;
       if ('keeper' in o) o.keeper = unit + '物资部';
@@ -394,7 +403,7 @@
       if (label === '实施单位' || label === '调出项目实施单位' || label === '调入项目实施单位') {
         list = [unit];
       } else if (label === '领用单位') {
-        list = ['主体结构施工队', '基础工程施工队', '装饰装修施工队', '机电安装施工队', '室外工程施工队'];
+        list = ['项目部领用', '主体结构施工队', '基础工程施工队', '装饰装修施工队', '机电安装施工队', '室外工程施工队'];
       } else if (label === '一级库') {
         list = [p.org + '本级库'];
       } else if (label === '保管单位') {
@@ -738,7 +747,8 @@
         height: 230, yDigits: 0, yUnit: '', yMax: Math.ceil(maxV * 1.8),
         y2Max: maxPct, dataLabels: true, dataLabelUnit: !!opts.units,
         barLabelSize: 9, barLabelInside: true,
-        barLabelInsideMin: opts.units ? 10 : 18, barLabelInsideOffset: opts.units ? 9 : 15,
+        barLabelInsideMin: opts.units ? 10 : (opts.labelInsideMin || 18),
+        barLabelInsideOffset: opts.units ? 9 : (opts.labelInsideOffset || 15),
         labelColor: '#4A5568',
         rDigits: 1, y2Unit: '%', y2Color: '#999',
         lineLabels: true, lineLabelDigits: 1, lineLabelUnit: '%',
@@ -761,7 +771,7 @@
     };
     const pickAll = D.projectShared.pjUsageDist('pick');
     pjShareChart(root.querySelector('#pjPickSmall'), pickAll.slice(0, 8), '领用金额', '万元',
-      { total: pjUsageTotal(pickAll) });
+      { total: pjUsageTotal(pickAll), labelInsideMin: 14, labelInsideOffset: 12 });
     [['pjReturnDist', 'ret', '退货金额', '元'],
       ['pjInvDist', 'inv', '盘点数量', ''],
       ['pjTransferDist', 'transfer', '调拨金额', '万元'],

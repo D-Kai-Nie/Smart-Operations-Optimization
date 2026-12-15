@@ -229,7 +229,8 @@
     const cfg = PJ_USAGE_METRIC[kind] || PJ_USAGE_METRIC.pick;
     const m = {}, units = {};
     src.forEach(function (r) {
-      const k = r.matSmall;
+      /* 领用图按领用单位统计（含「项目部领用」，其余单位与领料列表一致）；其他图仍按物料小类 */
+      const k = kind === 'pick' ? r.pickUnit : r.matSmall;
       if (!k) return;
       m[k] = (m[k] || 0) + (r[cfg.key] || 0);
       units[k] = cfg.unit || r.unit || D.material.unitOf(k);
@@ -324,7 +325,7 @@
       section('物资使用情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">物料领用金额分布</div>' +
-        '<div class="dsc-card__extra">按物料小类 · 金额（万元）</div></div>' +
+        '<div class="dsc-card__extra">按领用单位 · 金额（万元）</div></div>' +
         '<div class="dsc-card__body"><div class="dsc-chart" id="pjPickSmall" style="height:230px"></div>' +
         '<div class="ck-legend">' +
         '<span><i style="background:#2468F2"></i>领用金额（万元）</span>' +
