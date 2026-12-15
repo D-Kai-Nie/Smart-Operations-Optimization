@@ -1050,7 +1050,8 @@ window.APP = window.APP || {};
 
   D.genAcceptRows = function () {
     return genRows(12, function (i, rnd) {
-      const sm = D.material.small[i * 3 % D.material.small.length];
+      /* 验收单按 7 个物料小类轮转，保证小类分布图有真实的 2/1 笔差异，而不是 12 个单例 */
+      const sm = D.material.small[(i % 7) * 8];
       return {
         acceptCode: 'YS' + (20260000 + i * 7), deliverCode: 'FH' + (20260000 + i * 11),
         receiveCode: 'SL' + (20260000 + i * 13), orderCode: 'DD' + (20260000 + i * 19),

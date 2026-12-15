@@ -206,7 +206,8 @@
   function pjAcceptDist() {
     const rows = D.genAcceptRows();
     const m = {};
-    rows.forEach(function (r) { m[r.matBig] = (m[r.matBig] || 0) + 1; });
+    /* 横坐标按物料小类统计验收单数量 */
+    rows.forEach(function (r) { m[r.matSmall] = (m[r.matSmall] || 0) + 1; });
     return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
       .sort(function (a, b) { return b.value - a.value; });
   }
@@ -311,7 +312,7 @@
       section('物资验收情况',
         '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">物资验收单分布</div>' +
-        '<div class="dsc-card__extra">按物料大类 · 验收单数量与占比</div></div>' +
+        '<div class="dsc-card__extra">按物料小类 · 验收单数量与占比</div></div>' +
         '<div class="dsc-card__body"><div class="dsc-chart" id="pjAcceptDist" style="height:230px"></div>' +
         '<div class="ck-legend">' +
         '<span><i style="background:#2468F2"></i>验收单数量（笔）</span>' +
