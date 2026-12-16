@@ -833,10 +833,15 @@ window.APP = window.APP || {};
         '<div class="dsc-empty__hint">可调整筛选条件后重新查询</div></div></td></tr>';
     } else {
       body = rows.map(function (r, ri) {
+        /* 多级合并单元格（如项目结算明细 基本信息 → 关联信息 → 明细信息）：
+           row.__span = { key: n } 表示该单元格 rowspan=n；row.__covered = { key: true } 表示该行此列被上方合并覆盖 */
+        const covered = r.__covered || null;
+        const spans = r.__span || null;
         return '<tr class="' + (opt.rowClass ? opt.rowClass(r, ri) : '') + '" data-row="' + ri + '">' + cols.map(function (c, i) {
+          if (covered && covered[c.key]) return '';
           const cls = [c.num ? 'dsc-num' : '', c.sticky ? 'dsc-sticky-col' : (c.sticky2 ? 'dsc-sticky-col-2' : '')].filter(Boolean).join(' ');
           let v = r[c.key], html;
-          if (c.key === 'idx') html = ri + 1;
+          if (c.key === 'idx') html = r.__idx != null ? r.__idx : ri + 1;
           else if (typeof c.render === 'function') html = c.render(v, r, ri);
           else if (v == null || v === '') html = '—';
           else if (c.pct) {
@@ -845,7 +850,8 @@ window.APP = window.APP || {};
           } else if (c.num) html = c.fmt ? c.fmt(v) : D.fmtNum(v, typeof v === 'number' && v % 1 !== 0 ? 2 : 0);
           else html = esc(v);
           if (c.link && v && v !== '—') html = '<span class="dsc-table__link" data-link="' + esc(v) + '">' + esc(v) + '</span>';
-          return '<td class="' + cls + '" data-key="' + esc(c.key) + '">' + html + '</td>';
+          const rs = spans && spans[c.key] >= 1 ? spans[c.key] : 0;
+          return '<td class="' + cls + '" data-key="' + esc(c.key) + '"' + (rs ? ' rowspan="' + rs + '"' : '') + '>' + html + '</td>';
         }).join('') + '</tr>';
       }).join('');
       if (opt.totalRow) {

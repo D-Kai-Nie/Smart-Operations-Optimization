@@ -806,10 +806,14 @@ window.APP = window.APP || {};
   };
 
   /* --- 物资结算明细（附录 D） --- */
+  /* 结算周期区间：以结算月份为结束月，取上月 16 日 ~ 当月 15 日（样例 2026-11-16~2026-12-15） */
+  function settleCycleOf(ym) {
+    const yy = +ym.slice(0, 4), mm = +ym.slice(5, 7);
+    const py = mm === 1 ? yy - 1 : yy, pm = mm === 1 ? 12 : mm - 1;
+    return py + '-' + String(pm).padStart(2, '0') + '-16~' + yy + '-' + String(mm).padStart(2, '0') + '-15';
+  }
   D.genSettleRows = function (n, filter, year) {
     const y = year || 2026;
-    /* 与合同行保持一致：2026 保持原编号，2025 历史行整体回退一年 */
-    const codeBase = 20250000 - (2026 - y) * 10000;
     const docBase = 202600000 - (2026 - y) * 100000;
     const orderBase = 20260000 - (2026 - y) * 10000;
     return genRows(n || 60, function (i, rnd) {
@@ -824,9 +828,34 @@ window.APP = window.APP || {};
       const ordered = round(contractAmt * between(rnd, 0.2, 0.95));
       const settled = round(ordered * between(rnd, 0.2, 0.95) + amt);
       const settleKind = ['物资', '混凝土', '租赁', '资产'][i % 4];
+      /* 关联信息：退货单（每 3 行 1 条，样例 TH-20261215-08104）、索赔单（每 4 行 1 条，样例 SP20261109-667）、
+         费用调整原因取四类（资金费用 / 补充协议价差 / 结算议价 / 其他费用），每 6 行循环，无调整为「—」 */
+      const returnCode = i % 3 === 1
+        ? 'TH-20261215-' + String(8104 + ((i - 1) / 3) * 21).padStart(5, '0') : '';
+      const claimCode = i % 4 === 2
+        ? 'SP20261109-' + String(667 + ((i - 2) / 4) * 14).padStart(3, '0') : '';
+      const feeAdj = [
+        { reason: '资金费用', amt: -3200 },
+        { reason: '', amt: '' },
+        { reason: '补充协议价差', amt: -5600 },
+        { reason: '结算议价', amt: 1800 },
+        { reason: '其他费用', amt: -2400 },
+        { reason: '', amt: '' }
+      ][i % 6];
+      /* 结算类型 / 结算周期按新口径取值；仍按原顺序消耗 4 次 RNG（分供商 + 被替换的三个随机字段），
+         保证后续金额、物料等随机数据序列不变 */
+      const supplierName = pick(rnd, D.suppliers).name;
+      pick(rnd, ['月度结算', '总结算', '临时结算', '退料结算']);
+      const settleStatusVal = pick(rnd, ['待提交', '审批中', '已生效', '已作废']);
+      const settleMonthRaw = pick(rnd, D.months12);
+      pick(rnd, ['月结30天', '月结60天', '季度结算']);
+      /* 首行结算月份固定为 12 月，使结算周期首行保持样例 2026-11-16~2026-12-15 */
+      const settleMonthVal = i === 0 ? y + '-12'
+        : (y === 2025 ? '2025-' + settleMonthRaw.slice(5) : settleMonthRaw);
+      const settleCycleVal = settleCycleOf(settleMonthVal);
       return {
         settleCode: settleDocNo(settleKind, Math.floor(i / 4)),
-        org2: p.org, org3: p.subOrg, project: p.name, supplier: pick(rnd, D.suppliers).name,
+        org2: p.org, org3: p.subOrg, project: p.name, supplier: supplierName,
         /* 领料单位：与资源管理同步的劳务 / 专业分包分供商，按行序稳定轮转，不额外消耗 RNG */
         pickUnit: D.subcontractSuppliers.length
           ? D.subcontractSuppliers[i % D.subcontractSuppliers.length].name : '—',
@@ -839,19 +868,23 @@ window.APP = window.APP || {};
           String(1 + (i * 3) % 27).padStart(2, '0'),
         signDate: (y - 1) + '-' + String(1 + i % 9).padStart(2, '0') + '-' +
           String(1 + (i * 5) % 27).padStart(2, '0'),
-        settleType: pick(rnd, ['月度结算', '总结算', '临时结算', '退料结算']),
-        settleStatus: pick(rnd, ['待提交', '审批中', '已生效', '已作废']),
-        settleMonth: (function () {
-          const m = pick(rnd, D.months12);
-          return y === 2025 ? '2025-' + m.slice(5) : m;
-        })(),
-        settleCycle: pick(rnd, ['月结30天', '月结60天', '季度结算']),
+        /* 结算类型取值与结算单号前缀一致：物资 / 混凝土 / 租赁 / 资产 */
+        settleType: settleKind,
+        agent: D.DICT.people.managers5[i % 5],
+        settleStatus: settleStatusVal,
+        settleMonth: settleMonthVal,
+        settleCycle: settleCycleVal,
         detailType: pick(rnd, ['正常结算', '退货结算', '领料结算', '调拨结算']),
         docCode: 'DJ' + (orderBase + i * 23),
         acceptCode: 'QC-20261215-' + String(8528 + i * 13).padStart(5, '0'),
         deliverCode: 'DL-20261215-' + String(733052 + i * 113),
         date: y + '-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        contractCode: 'HT-' + (codeBase + i * 13),
+        /* 合同号样例 中建八局10000002026195006003（20 位数字，后续行末位递增） */
+        contractCode: '中建八局100000020261950' + String(6003 + i).padStart(5, '0'),
+        returnCode: returnCode,
+        claimCode: claimCode,
+        feeAdjReason: feeAdj.reason,
+        feeAdjAmt: feeAdj.amt,
         orderCode: 'PO-20261215-' + String(489453 + i * 137),
         receiveCode: 'GR-20261214-' + String(58856 + i * 17),
         pickCode: 'SR-20261215-' + String(97118 + i * 13),

@@ -75,16 +75,28 @@
 
   /* 分供商履约 */
 
+  /* 项目结算明细：多级嵌套（基本信息 → 关联信息 → 明细信息）。
+     · 基本信息：1 条结算单一行，跨其所有关联单据行合并；
+     · 关联信息：验收单号 / 退货单 / 索赔单，每行只出现一种单据（三种单据不同行），跨其明细行合并；
+     · 明细信息：物料明细行 + 独立的费用调整行（费用调整行不与物料行同行，金额即本行含税金额，与税率 / 不含税金额 / 税额 对齐表头）；
+     · 税率统一带百分号展示；隐藏字段只保留 物料大类 / 物料中类 / 物料编码 */
+  const renderTaxRate = function (v) {
+    return v == null || v === '' ? '—' : esc(v + '%');
+  };
   const PJ_SETTLE_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('acceptCode', '验收单号', 150, { sticky2: true, render: P_DOC('accept'), group: '基本信息' }),
-    P_COL('settleCode', '单据号', 160, { render: P_DOC('settle'), group: '基本信息' }),
-    P_COL('settleCycle', '结算周期', 110, { group: '基本信息' }),
-    P_COL('detailType', '结算明细类型', 130, { group: '基本信息' }),
-    P_COL('docCode', '单据编号', 140, { group: '基本信息' }),
+    P_COL('settleCode', '单据号', 160, { sticky2: true, render: P_DOC('settle'), group: '基本信息' }),
     P_COL('date', '结算日期', 110, { group: '基本信息' }),
-    P_COL('settleStatus', '结算单状态', 110, { group: '基本信息' }),
     P_COL('settleMonth', '结算月份', 110, { group: '基本信息' }),
+    P_COL('settleCycle', '结算周期', 190, { group: '基本信息' }),
+    P_COL('settleType', '结算类型', 110, { group: '基本信息' }),
+    P_COL('contractCode', '合同号', 230, { render: P_DOC('contract'), group: '基本信息' }),
+    P_COL('supplier', '分供商', 200, { group: '基本信息' }),
+    P_NUM('settleAmt', '结算金额', 140, { group: '基本信息' }),
+    P_COL('agent', '经办人', 90, { group: '基本信息' }),
+    P_COL('acceptCode', '验收单号', 150, { render: P_DOC('accept'), group: '关联信息' }),
+    P_COL('returnCode', '退货单', 160, { render: P_DOC('return'), group: '关联信息' }),
+    P_COL('claimCode', '索赔单', 150, { render: P_DOC('claim'), group: '关联信息' }),
     P_COL('matBig', '物料大类', 130, { group: '明细信息' }),
     P_COL('matMid', '物料中类', 140, { group: '明细信息' }),
     P_COL('matSmall', '物料小类', 120, { group: '明细信息' }),
@@ -94,19 +106,19 @@
     P_COL('unit', '计量单位', 90, { group: '明细信息' }),
     P_NUM('priceTax', '含税单价', 110, { group: '明细信息' }),
     P_NUM('amtTax', '含税金额', 120, { group: '明细信息' }),
-    P_NUM('taxRate', '税率', 90, { group: '明细信息' }),
+    P_COL('taxRate', '税率', 90, { render: renderTaxRate, group: '明细信息' }),
     P_NUM('priceNoTax', '不含税单价', 120, { group: '明细信息' }),
     P_NUM('amtNoTax', '不含税金额', 130, { group: '明细信息' }),
     P_NUM('taxAmt', '税额', 110, { group: '明细信息' }),
-    P_COL('contractCode', '合同单号', 150, { render: P_DOC('contract'), group: '明细信息' }),
-    P_COL('orderCode', '订单编号', 140, { render: P_DOC('order'), group: '明细信息' }),
-    P_COL('deliverCode', '发货单号', 140, { render: P_DOC('deliver'), group: '明细信息' }),
-    P_COL('pickCode', '领料单号', 140, { render: P_DOC('pick'), group: '明细信息' }),
-    P_COL('receiveCode', '收料单号', 140, { render: P_DOC('receive'), group: '明细信息' }),
-    P_COL('settleType', '结算单类型', 110, { group: '明细信息' })
+    P_COL('claimReason', '索赔原因', 160, { group: '明细信息' }),
+    /* 费用调整行的金额即本行「含税金额」，不再单列「费用调整金额」 */
+    P_COL('feeAdjReason', '费用调整原因', 170, { group: '明细信息' })
   ];
-  const PJ_SETTLE_DEF = ['idx', 'acceptCode', 'settleCode', 'date', 'settleMonth', 'settleStatus',
-    'matSmall', 'matDesc', 'qty', 'unit', 'priceTax', 'amtTax'];
+  const PJ_SETTLE_DEF = ['idx', 'settleCode', 'date', 'settleMonth', 'settleCycle', 'settleType', 'contractCode',
+    'supplier', 'settleAmt', 'agent',
+    'acceptCode', 'returnCode', 'claimCode',
+    'matSmall', 'matDesc', 'qty', 'unit', 'priceTax', 'amtTax', 'taxRate', 'priceNoTax', 'amtNoTax', 'taxAmt',
+    'claimReason', 'feeAdjReason'];
 
   /* state2 领料 */
   const PJ_PICK_COLS = [
@@ -273,6 +285,139 @@
     }).sort(function (a, b) { return b.value - a.value; });
   }
 
+  /* 物料小类 → 所属大类 / 中类（用于验收单第二行明细补齐隐藏列取值） */
+  function matParentsOf(small) {
+    const tree = D.material.tree || [];
+    for (let i = 0; i < tree.length; i++) {
+      const mids = tree[i].children || [];
+      for (let j = 0; j < mids.length; j++) {
+        if ((mids[j].children || []).some(function (s) { return s.label === small; })) {
+          return { big: tree[i].label, mid: mids[j].label };
+        }
+      }
+    }
+    return { big: '', mid: '' };
+  }
+  /* 项目结算明细树形行：
+     结算单（基本信息）→ 关联单据行（验收单 / 退货单 / 索赔单，单行只出现一种单据）→ 明细行（物料明细 + 独立的费用调整行）。
+     基本信息、关联信息单元格通过 row.__span / row.__covered 交给 D.table 做 rowspan 合并。 */
+  function pjSettleTreeRows(list, view) {
+    const basicKeys = ['idx', 'settleCode', 'date', 'settleMonth', 'settleCycle', 'settleType', 'contractCode',
+      'supplier', 'settleAmt', 'agent'];
+    const assocKeys = ['acceptCode', 'returnCode', 'claimCode'];
+    const out = [];
+    function lineOfMat(src) {
+      return {
+        matBig: src.matBig, matMid: src.matMid, matSmall: src.matSmall, matCode: src.matCode,
+        matDesc: src.matDesc, qty: src.qty, unit: src.unit,
+        priceTax: src.priceTax, amtTax: src.amtTax, taxRate: src.taxRate,
+        priceNoTax: src.priceNoTax, amtNoTax: src.amtNoTax, taxAmt: src.taxAmt,
+        claimReason: '', feeAdjReason: '', feeAdjAmt: ''
+      };
+    }
+    list.forEach(function (r, i) {
+      const k = view.start + i;
+      const acceptLines = [lineOfMat(r)];
+      /* 一张验收单可包含多行物料明细：约 2/3 的结算单追加第二行明细 */
+      if (k % 3 !== 2) {
+        const sm2 = D.material.small[(k * 7 + 23) % D.material.small.length];
+        const pm = matParentsOf(sm2);
+        const qty2 = +(r.qty * 0.35 + 1.2).toFixed(2);
+        const price2 = +(r.priceTax * 0.92).toFixed(2);
+        const amt2 = Math.round(qty2 * price2 * 100) / 100;
+        const noTax2 = Math.round(amt2 / (1 + r.taxRate / 100) * 100) / 100;
+        acceptLines.push({
+          matBig: pm.big, matMid: pm.mid, matSmall: sm2, matCode: '',
+          matDesc: sm2 + '（' + ['国标', '行标', '企标'][k % 3] + '）',
+          qty: qty2, unit: D.material.unitOf(sm2),
+          priceTax: price2, amtTax: amt2, taxRate: r.taxRate,
+          priceNoTax: +(price2 / (1 + r.taxRate / 100)).toFixed(2),
+          amtNoTax: noTax2, taxAmt: +(amt2 - noTax2).toFixed(2),
+          claimReason: '', feeAdjReason: '', feeAdjAmt: ''
+        });
+      }
+      /* 费用调整行：单独一行，不与物料行同行；金额对齐「含税金额 / 税率 / 不含税金额 / 税额」列 */
+      if (r.feeAdjReason && r.feeAdjAmt !== '' && r.feeAdjAmt != null) {
+        const amt = +r.feeAdjAmt;
+        const rate = /补充协议价差|结算议价/.test(r.feeAdjReason) ? 13 : 6;
+        const noTax = Math.round(amt / (1 + rate / 100) * 100) / 100;
+        acceptLines.push({
+          matBig: '', matMid: '', matSmall: '', matCode: '', matDesc: '', qty: '', unit: '',
+          priceTax: '', amtTax: amt, taxRate: rate,
+          priceNoTax: '', amtNoTax: noTax, taxAmt: +(amt - noTax).toFixed(2),
+          claimReason: '', feeAdjReason: r.feeAdjReason, feeAdjAmt: amt, __kind: 'adjust'
+        });
+      }
+      const assocs = [{ field: 'acceptCode', code: r.acceptCode, lines: acceptLines }];
+      if (r.returnCode) {
+        const qtyR = +(r.qty * 0.08 + 0.5).toFixed(2);
+        const amtR = Math.round(qtyR * r.priceTax * 100) / 100;
+        const noTaxR = Math.round(amtR / (1 + r.taxRate / 100) * 100) / 100;
+        assocs.push({ field: 'returnCode', code: r.returnCode, lines: [{
+          matBig: r.matBig, matMid: r.matMid, matSmall: r.matSmall, matCode: r.matCode, matDesc: r.matDesc,
+          qty: qtyR, unit: r.unit, priceTax: r.priceTax, amtTax: amtR, taxRate: r.taxRate,
+          priceNoTax: r.priceNoTax, amtNoTax: noTaxR, taxAmt: +(amtR - noTaxR).toFixed(2),
+          claimReason: '', feeAdjReason: '', feeAdjAmt: ''
+        }] });
+      }
+      /* 索赔单明细：没有物料，只填「索赔原因」，金额对齐 含税金额 / 税率 / 不含税金额 / 税额 四列 */
+      if (r.claimCode) {
+        const claimReasons = ['材料质量不合格', '延期交付违约', '数量短缺损失', '返工整改损失'];
+        const reasonC = claimReasons[(Math.floor(k / 4) + 1) % 4];
+        const amtC = Math.round((r.amtTax * 0.03 + 600) * 100) / 100;
+        const noTaxC = Math.round(amtC / (1 + r.taxRate / 100) * 100) / 100;
+        assocs.push({ field: 'claimCode', code: r.claimCode, lines: [{
+          matBig: '', matMid: '', matSmall: '', matCode: '', matDesc: '', qty: '', unit: '',
+          priceTax: '', amtTax: amtC, taxRate: r.taxRate,
+          priceNoTax: '', amtNoTax: noTaxC, taxAmt: +(amtC - noTaxC).toFixed(2),
+          claimReason: reasonC, feeAdjReason: '', feeAdjAmt: '', __kind: 'claim'
+        }] });
+      }
+      const totalRows = assocs.reduce(function (a, x) { return a + x.lines.length; }, 0);
+      /* 结算金额 = 该结算单明细信息中各行含税金额之和（含物料行、索赔行、费用调整行） */
+      const settleAmt = Math.round(assocs.reduce(function (a, x) {
+        return a + x.lines.reduce(function (b, l) {
+          return b + (typeof l.amtTax === 'number' ? l.amtTax : 0);
+        }, 0);
+      }, 0) * 100) / 100;
+      let firstRow = true;
+      assocs.forEach(function (a) {
+        a.lines.forEach(function (d, di) {
+          const row = Object.assign({}, r, d);
+          row.settleAmt = settleAmt;
+          row.acceptCode = a.field === 'acceptCode' ? a.code : '';
+          row.returnCode = a.field === 'returnCode' ? a.code : '';
+          row.claimCode = a.field === 'claimCode' ? a.code : '';
+          row.__kind = d.__kind || 'detail';
+          row.__span = {};
+          row.__covered = {};
+          const rowCls = [];
+          if (firstRow) {
+            row.__idx = view.start + i + 1;
+            row.__span.idx = totalRows;
+            basicKeys.forEach(function (key) {
+              if (key !== 'idx') row.__span[key] = totalRows;
+            });
+            rowCls.push('pj-settle-row--settle');
+            firstRow = false;
+          } else {
+            basicKeys.forEach(function (key) { row.__covered[key] = true; });
+          }
+          if (di === 0) {
+            assocKeys.forEach(function (key) { row.__span[key] = a.lines.length; });
+            rowCls.push('pj-settle-row--assoc');
+          } else {
+            assocKeys.forEach(function (key) { row.__covered[key] = true; });
+          }
+          if (row.__kind === 'adjust') rowCls.push('pj-settle-row--adjust');
+          row.__rowCls = rowCls.join(' ');
+          out.push(row);
+        });
+      });
+    });
+    return out;
+  }
+
   function materialTab(p) {
     /* 月度 / 日常计划的字段与查询条件不同：分别用独立 key 记住列设置、分页与筛选 */
     const isMonth = PS.planKind === 'month';
@@ -416,8 +561,12 @@
         '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
         pjListBlock({ title: '项目结算明细列表', key: 'pj-settle', rows: settleRows, last: true,
           fields: [['结算日期'], ['单据号'], ['供应商'], ['物料分类']],
-          more: [['合同'], ['合同签订日期'], ['是否办理总结算'], ['结算单状态']],
-          height: 420 }));
+          more: [['合同'], ['合同签订日期'], ['是否办理总结算']],
+          mapRows: pjSettleTreeRows,
+          tableOpt: {
+            rowClass: function (r) { return r.__rowCls || ''; }
+          },
+          height: 460 }));
   }
 
   /* 分供商页签：KPI / TOP10 / 中标签约转化 / 履约分布 / 资源履约质量表（对齐 Axure） */

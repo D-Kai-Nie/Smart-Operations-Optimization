@@ -445,12 +445,14 @@
     PJ_ROWS[o.key] = o.rows;
     const rows = pjFilterRows(o.key, o.rows);
     const view = pjPageRows(o.key, rows);
-    const tableBody = D.table({
+    const tableRows = o.mapRows ? o.mapRows(view.rows, view)
+      : view.rows.map(function (r, i) { return Object.assign({ idx: view.start + i + 1 }, r); });
+    const tableBody = D.table(Object.assign({
       cols: D.colsOf(o.key, PJ_LISTS[o.key].cols, PJ_LISTS[o.key].def),
-      rows: view.rows.map(function (r, i) { return Object.assign({ idx: view.start + i + 1 }, r); }),
+      rows: tableRows,
       maxHeight: o.height || 360,
       foot: pjPager(o.key, view)
-    }) + (rows.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>');
+    }, o.tableOpt || {})) + (rows.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>');
     const body = o.rank
       ? '<div class="pj-listsplit"><div class="pj-listsplit__main">' + tableBody + '</div>' +
         '<div class="pj-listsplit__rank">' +
@@ -541,8 +543,8 @@
       rows: function (c) { return [['资产处置单号', c], ['达处置条件', '已达到'], ['处置数量', '—'],
         ['原值（万元）', '—'], ['净值（万元）', '—'], ['处置状态', '已处置']]; } },
     settle: { title: '结算单', hint: '结算单按结算周期汇总验收数量与金额，生效后进入付款流程。',
-      rows: function (c) { return [['结算单号', c], ['结算单状态', '已生效'], ['结算月份', '2026-03'],
-        ['结算周期', '月结30天'], ['结算明细类型', '正常结算'], ['含税金额', '—'], ['结算人', '孙倩 （800236）']]; } },
+      rows: function (c) { return [['结算单号', c], ['结算单状态', '已生效'], ['结算月份', '2026-12'],
+        ['结算周期', '2026-11-16~2026-12-15'], ['结算类型', '物资'], ['含税金额', '—'], ['结算人', '孙倩 （800236）']]; } },
     order: { title: '采购订单', hint: '订单由采购计划或需用计划生成，是下单比例指标的取数来源。',
       rows: function (c) { return [['订单编号', c], ['合同编号', 'HT-2025000013'], ['下单日期', '2026-03-02'],
         ['供应商', '渝丰科技股份有限公司'], ['订单金额（万元）', '—'], ['订单状态', '已生效']]; } },

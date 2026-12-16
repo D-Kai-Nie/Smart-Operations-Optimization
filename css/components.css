@@ -940,3 +940,9 @@ select.dsc-field {
   .pj-assetmix { grid-template-columns: 220px minmax(0, 1fr); }
   .pj-listsplit { grid-template-columns: minmax(0, 1fr) 190px; padding: 0 var(--sp-lg) var(--sp-lg); }
 }
+
+/* 项目结算明细：多级合并表（基本信息 → 关联信息 → 明细信息） */
+.dsc-table tbody tr.pj-settle-row--settle > td { border-top: 2px solid #C9DCFA; }
+.dsc-table tbody tr.pj-settle-row--assoc > td { border-top: 1px solid #E1EBFA; }
+.dsc-table tbody tr.pj-settle-row--adjust > td { background: #FFFBF2; }
+.dsc-table tbody tr.pj-settle-row--adjust:hover > td { background: #FFF3DC; }
