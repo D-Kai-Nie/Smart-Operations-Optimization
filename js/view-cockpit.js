@@ -69,7 +69,7 @@
       case '物料编码': return ['WL100000', 'WL100137', 'WL100274', 'WL100411'];
       case '分供商': case '分供商名称': return D.suppliers.slice(0, 30).map(function (s) { return s.name; });
       case '分供商分类': return D.supplierCats;
-      case '局评价等级': return D.supplierGrades;
+      case '局评价等级': case '局评价结果': return D.supplierGrades;
       case '领用单位': case '保管单位': return ['一分公司', '二分公司', '安装分公司', '装饰分公司', '第一分公司'];
       case '一级库': return ['局本级库', '一公司本级库', '二公司本级库', '三级单位本级库'];
       case '编制人': case '责任人': case '使用人': return D.DICT.people.operators5;

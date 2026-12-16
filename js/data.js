@@ -987,6 +987,12 @@ window.APP = window.APP || {};
   };
 
   /* --- 分供商资源明细 / 合作分析（附录 F） --- */
+  /* 分供商分类 / 经营类型按行序轮转的加权样本：避免 30 行在 10 个分类上完全等量，
+     也避免按 seedRand 首个输出全部落到同一分类（项目资源页单项目图表需要真实分布） */
+  const SUP_CAT_PATTERN = ['物资供应类', '专业分包类', '物资供应类', '劳务分包类', '物资供应类',
+    '设备供应类', '专业分包类', '物资供应类', '专业服务类', '租赁服务类'];
+  const SUP_OPERATE_PATTERN = ['生产商', '代理商', '生产商', '经销商', '生产商',
+    '其他', '生产商', '代理商', '生产商', '经销商'];
   D.genSupplierRows = function (n, filter, year) {
     const y = year || 2026;
     /* 2025 年样例用独立种子：避免与 2026 行完全同值，历史快照才有区分度 */
@@ -999,16 +1005,25 @@ window.APP = window.APP || {};
       /* 签约份数拆成框架协议 + 执行合同，两者之和 = 合计份数 */
       const frameCount = Math.floor(contractCount * (0.25 + (i % 4) * 0.1));
       const execCount = contractCount - frameCount;
+      /* 反向评价结果（值集 + 对应分数，按行序确定，不消耗 RNG）与提述次数 */
+      const revPat = ['非常满意', '较满意', '非常满意', '基本满意', '非常满意',
+        '较满意', '不满意', '非常满意', '较满意', '基本满意'];
+      const revBase = { '非常满意': 90, '较满意': 80, '基本满意': 70, '不满意': 60 };
+      const revName = revPat[i % revPat.length];
+      const revScore = D.round(revBase[revName] + ((i * 7) % 10) * 0.9, 1);
       return {
         org2: p.org, org3: p.subOrg, project: p.name,
         /* 日期落在对应统计期内（2026 默认 / 2025 历史样例），供资源报表时间筛选 */
         date: y + '-' + String(1 + (i * 3) % 8).padStart(2, '0') + '-' +
           String(1 + (i * 7) % 27).padStart(2, '0'),
         name: s.name, code: s.code,
-        /* 分类按行序轮转：D.suppliers 的 cat 是 seedRand 首个输出，连续种子几乎同值，
-           30 行会全部落到「设计服务类」，导致分类筛选与履约分布图只有一根柱 */
-        cat: D.supplierCats[i % D.supplierCats.length], grade: s.grade,
+        cat: SUP_CAT_PATTERN[i % SUP_CAT_PATTERN.length],
+        operateType: SUP_OPERATE_PATTERN[i % SUP_OPERATE_PATTERN.length],
+        grade: s.grade,
         score: s.credit != null ? s.credit : 80,
+        reverseEval: revName,
+        reverseScore: revScore,
+        mentionCount: (i * 3) % 5,
         bidCount: winCount + 2 + ((i * 5) % 13), winCount: winCount, winAmt: winAmt,
         signCount: contractCount,
         frameCount: frameCount, execCount: execCount,
@@ -1029,6 +1044,7 @@ window.APP = window.APP || {};
       /* 资源履约质量表用：支付金额 / 履约率 / 评价得分（原先列定义有这三列，行上没有字段） */
       r.payAmt = round(r.perfAmt * (0.78 + (r.winCount % 5) * 0.04), 1);
       r.perfRate = r.contractAmt ? D.round(Math.min(100, r.perfAmt / r.contractAmt * 100), 2) : 0;
+      r.payRate = r.perfAmt ? D.round(Math.min(100, r.payAmt / r.perfAmt * 100), 2) : 0;
       return r;
     });
   };

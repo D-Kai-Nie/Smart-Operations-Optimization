@@ -918,6 +918,26 @@ select.dsc-field {
 @media (max-width: 1500px) {
   .pj-ranks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-md); }
 }
+/* 资源页签排名表：复用局驾驶舱采购榜单样式（ck-board__title + ck-table--board + 奖牌），按项目页字号收紧；
+   白底卡片与下方图表卡片一致；固定 10 家高度，内部竖向滚动展示全量 */
+.pj-ranks .pj-sup-rank {
+  background: var(--color-bg-card); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); overflow: hidden;
+}
+.pj-ranks .pj-sup-rank__scroll { max-height: 374px; overflow-y: auto; overflow-x: hidden; }
+.pj-ranks .pj-sup-rank__scroll::-webkit-scrollbar { width: 6px; }
+.pj-ranks .pj-sup-rank__scroll::-webkit-scrollbar-thumb { background: #C9D3E3; border-radius: 3px; }
+.pj-ranks .pj-sup-rank__scroll::-webkit-scrollbar-track { background: #F7F9FC; }
+.pj-ranks .ck-board__title { font-size: 15px; padding: 7px 12px; }
+.pj-ranks .ck-table { font-size: 13px; }
+.pj-ranks .ck-table th, .pj-ranks .ck-table td { height: 34px; padding: 0 10px; }
+.pj-ranks .ck-table thead th { font-size: 12px; position: sticky; top: 0; z-index: 1; }
+.pj-ranks .ck-table__name { cursor: default; }
+@media (max-width: 1500px) {
+  .pj-ranks .ck-table { font-size: 12px; }
+  .pj-ranks .ck-table th, .pj-ranks .ck-table td { padding: 0 8px; height: 32px; }
+  .pj-ranks .pj-sup-rank__scroll { max-height: 352px; }
+}
 
 /* ---------- 项目驾驶舱：资产周转情况 / 列表旁排名 ---------- */
 .pj-assetmix { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--sp-md); align-items: center; }
@@ -946,3 +966,6 @@ select.dsc-field {
 .dsc-table tbody tr.pj-settle-row--assoc > td { border-top: 1px solid #E1EBFA; }
 .dsc-table tbody tr.pj-settle-row--adjust > td { background: #FFFBF2; }
 .dsc-table tbody tr.pj-settle-row--adjust:hover > td { background: #FFF3DC; }
+
+/* 项目驾驶舱 › 资源页签：KPI 卡沿用看板核心指标卡样式，仅作展示不可点击 */
+.pj-supkpis .ck-metriccard { cursor: default; }

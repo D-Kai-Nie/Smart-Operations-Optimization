@@ -11,7 +11,7 @@
   const esc = D.esc;
 
   const PS = {
-    tab: 'purchase',                 // 采购 / 物资 / 分供商 / 资产
+    tab: 'purchase',                 // 采购 / 物资 / 资源 / 资产
     planKind: 'day',                 // 需用计划默认打开日常计划
     transferKind: 'out',             // 物资调拨默认展示调出
     usageKind: 'pick',               // 物资使用情况默认展示领料
@@ -22,7 +22,7 @@
   };
   D.projectState = PS;
 
-  const TABS = [['purchase', '采购'], ['material', '物资'], ['supplier', '分供商'], ['asset', '资产']];
+  const TABS = [['purchase', '采购'], ['material', '物资'], ['supplier', '资源'], ['asset', '资产']];
 
   /* ============================================================
      各列表的动态字段（Axure《项目驾驶舱》三个「列表字段选择」面板逐项抄录）
@@ -218,7 +218,7 @@
     '处理日期': 'date', '退货日期': 'date', '结算日期': 'date', '合同签订日期': 'date',
     '调拨申请时间': 'applyDate', '调拨完成时间': 'transferDate', '处置日期': 'disposeDate',
     '是否办理总结算': 'isFinalSettle', '其他采购属性': 'otherAttr', '达处置条件': 'condition',
-    '局评价等级': 'grade', '保管人': 'keeperUser', '是否处置': 'disposed',
+    '局评价等级': 'grade', '局评价结果': 'grade', '保管人': 'keeperUser', '是否处置': 'disposed',
     /* 月度 / 日常需用计划的查询条件 → 行字段 */
     '物料分类': 'matSmall', '月度需用计划号': 'planCode', '需用计划号': 'planCode',
     '物料主数据编码': 'matCode', '物料描述': 'matDesc', '项目名称': 'project',
@@ -816,14 +816,31 @@
     pjShareChart(root.querySelector('#pjSettleDist'), settleAll.slice(0, 8), '结算金额', '万元',
       { total: pjUsageTotal(settleAll) });
 
-    /* 分供商页签：履约分布（按分供商分类） */
-    const supDist = root.querySelector('#pjSupDist');
-    if (supDist) {
-      const dist = PS.supDist || [];
-      D.barChart(supDist, {
-        categories: dist.map(function (x) { return x.name; }),
-        series: [{ name: '履约额', data: dist.map(function (x) { return x.value; }), color: '#0093E5' }]
-      }, { height: 220, yDigits: 0, yUnit: '万元', dataLabels: false });
+    /* 资源页签：分供商经营类型（环形图 + 图例）+ 分供商分类（数量柱 + 项目占比折线），数据仅当前项目 */
+    const supTypeEl = root.querySelector('#pjSupType');
+    if (supTypeEl) {
+      D.pieChart(supTypeEl, PS.supTypes || [], { height: 210, labels: false, digits: 0, unit: '家', cx: 0.5 });
+    }
+    const supClassEl = root.querySelector('#pjSupClass');
+    if (supClassEl) {
+      const cls = PS.supClasses || [];
+      const maxC = Math.max.apply(null, cls.map(function (x) { return x.count; }).concat([1]));
+      const maxS = Math.max.apply(null, cls.map(function (x) { return x.share; }).concat([1]));
+      D.comboChart(supClassEl, {
+        categories: cls.map(function (x) { return x.name; }),
+        series: [
+          { name: '分供商数量', data: cls.map(function (x) { return x.count; }), type: 'bar',
+            color: '#2468F2', color2: '#7FC4F5', unit: '家' },
+          { name: '项目占比', data: cls.map(function (x) { return x.share; }), type: 'line',
+            axis: 'right', color: '#D98C8C' }
+        ]
+      }, {
+        height: 280, padT: 34, yDigits: 0, y2Unit: '%', rDigits: 1,
+        yMax: Math.ceil(maxC * 1.8 / 5) * 5, y2Max: maxS,
+        dataLabels: true, barLabelRaw: true, lineLabels: true,
+        lineLabelDigits: 1, lineLabelSize: 9, lineLabelColor: '#C0504D', lineLabelOffset: -12, lineLabelUnit: '%',
+        rotateX: 25, padB: 82, padL: 54, padR: 50
+      });
     }
 
     /* 各列表分页：独立页码 / 每页条数 */
