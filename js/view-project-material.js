@@ -190,7 +190,7 @@
   const PJ_TRANSFER_DEF = ['idx', 'transferCode', 'date', 'transferType', 'outOrg', 'outProject', 'inOrg', 'inProject',
     'matSmall', 'matDesc', 'unit', 'applyQty', 'inQty'];
 
-  /* state6/7 闲置废旧物资处理 */
+  /* state6/7 废旧物资处理 */
   const PJ_SCRAP_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
     P_COL('applyCode', '单据号', 180, { sticky2: true, render: P_DOC('scrap') }),
@@ -252,7 +252,7 @@
     return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
       .sort(function (a, b) { return b.value - a.value; });
   }
-  /* 物资使用：领用 / 退货 / 盘点 / 调拨 / 闲置废旧 五张统计图共用的小类汇总。
+  /* 物资使用：领用 / 退货 / 盘点 / 调拨 / 废旧物资 五张统计图共用的小类汇总。
      金额类统一万元，盘点取数量并逐柱带各自计量单位；源行与下方对应列表同源。 */
   let PJ_USAGE_ROWS = {};
   const PJ_USAGE_METRIC = {
@@ -468,7 +468,7 @@
     const usageKind = usageKinds.indexOf(PS.usageKind) >= 0 ? PS.usageKind : 'pick';
     const usageTabs = '<div class="dsc-tabs pj-usage-tabs" data-usagekind>' +
       [['pick', '物资领料'], ['ret', '物资退货'], ['inv', '物资盘点'],
-        ['transfer', '物资调拨'], ['scrap', '闲置废旧处理'], ['inspect', '物资巡检']].map(function (t) {
+        ['transfer', '物资调拨'], ['scrap', '废旧物资处理'], ['inspect', '物资巡检']].map(function (t) {
         return '<div class="dsc-tabs__item' + (usageKind === t[0] ? ' dsc-tabs__item--active' : '') +
           '" data-ukind="' + t[0] + '">' + t[1] + '</div>';
       }).join('') + '</div>';
@@ -501,11 +501,14 @@
       transfer: usageChartCard('pjTransferDist', '物资调拨金额分布', '按物料小类', '调拨金额（万元）') +
         pjListBlock({ title: '物资调拨台账', key: transferKey, rows: transferRows,
           tabs: transferTabs, fields: transferFields, more: transferMore, last: true }),
-      scrap: usageChartCard('pjScrapDist', '闲置废旧物资处置金额分布', '按物料小类', '处置金额（万元）') +
-        pjListBlock({ title: '闲置废旧物资处理台账', key: 'pj-scrap', rows: scrapRows, last: true,
+      scrap: usageChartCard('pjScrapDist', '废旧物资处置金额分布', '按物料小类', '处置金额（万元）') +
+        pjListBlock({ title: '废旧物资处理台账', key: 'pj-scrap', rows: scrapRows, last: true,
           tip: '处理方式：销售 / 销毁',
-          fields: [['处理日期'], ['单据号'], ['处理方式'], ['废宝类型']],
-          more: [['处理记录编号'], ['处理人'], ['供应商'], ['收购方'], ['物料分类']] }),
+          /* 查询条件与列表字段对齐：主条件 处理日期 / 单据号 / 物料分类 / 处理方式；
+             更多条件 废宝类型 / 收购方 / 处理人 / 物料描述；移除不对应列表字段的 处理记录编号、供应商 */
+          fields: [['处理日期'], ['单据号'], ['物料分类'], ['处理方式']],
+          more: [['废宝类型'], ['收购方', ['废宝回收有限公司', '循环资源利用中心', '再生资源公司']],
+            ['处理人'], ['物料描述']] }),
       inspect: usageChartCard('pjInspectDist', '物资巡检整改事项分布', '按检查项 · 整改事项（项）', '整改事项（项）') +
         pjListBlock({ title: '物资巡检列表', key: 'pj-inspect', rows: inspectRows, last: true,
           tip: '点击巡检计划号 / 整改编号 / 索赔单号查看详情',
@@ -579,7 +582,7 @@
   D.projectLists['pj-inv'] = { cols: PJ_INV_COLS, def: PJ_INV_DEF, title: '物资盘点列表' };
   D.projectLists['pj-transfer-out'] = { cols: PJ_TRANSFER_COLS, def: PJ_TRANSFER_DEF, title: '物资调拨台账（调出）' };
   D.projectLists['pj-transfer-in'] = { cols: PJ_TRANSFER_COLS, def: PJ_TRANSFER_DEF, title: '物资调拨台账（调入）' };
-  D.projectLists['pj-scrap'] = { cols: PJ_SCRAP_COLS, def: PJ_SCRAP_DEF, title: '闲置废旧物资处理台账' };
+  D.projectLists['pj-scrap'] = { cols: PJ_SCRAP_COLS, def: PJ_SCRAP_DEF, title: '废旧物资处理台账' };
   D.projectLists['pj-inspect'] = { cols: PJ_INSPECT_COLS, def: PJ_INSPECT_DEF, title: '物资巡检列表' };
   D.projectLists['pj-settle'] = { cols: PJ_SETTLE_COLS, def: PJ_SETTLE_DEF, title: '项目结算明细列表' };
   D.projectShared.pjPlanDist = pjPlanDist;
