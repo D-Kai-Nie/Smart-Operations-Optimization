@@ -636,6 +636,12 @@ select.dsc-field {
 .pj-srcpie { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
 .pj-srcpie .ck-pielegend { flex-direction: row; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 2px; }
 .pj-srcpie .ck-pielegend__name { flex: 0 0 auto; }
+/* 资产周转情况：左 1/3「资产周转流向」卡 —— 调出对象 / 调入对象胶囊页签（收紧尺寸以适配 1/3 窄卡）
+   + 环状图样式与上方「资产来源分布」一致（同用 .pj-srcpie 居中布局与 ck-pielegend 图例） */
+.pj-flow__head { gap: 6px; padding-left: 14px; padding-right: 12px; }
+.pj-flow__tabs.dsc-tabs--pill { margin: 0; gap: 6px; flex-wrap: nowrap; }
+.pj-flow__tabs.dsc-tabs--pill .dsc-tabs__item { padding: 3px 10px; font-size: 12px; }
+.pj-flow__note { margin-bottom: 2px; text-align: center; font-size: 11px; color: #8C93A0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dsc-split--2-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .dsc-split--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1600px) { .dsc-split--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

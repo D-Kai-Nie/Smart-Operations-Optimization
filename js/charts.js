@@ -691,7 +691,8 @@ window.APP = window.APP || {};
   D.pieChart = function (el, rows, opt) {
     opt = opt || {};
     autoRedraw(el, function () {
-      const w = Math.max(300, el.clientWidth || 420);
+      /* minW：极小环图（如 1/3 窄卡内的双环）可放宽最小画布宽度，默认仍为 300 */
+      const w = Math.max(opt.minW || 300, el.clientWidth || 420);
       const h = opt.height || 300;
       const total = rows.reduce(function (a, r) { return a + (r.value || 0); }, 0) || 1;
       const cx = w * (opt.cx || 0.46), cy = h / 2;
@@ -701,6 +702,11 @@ window.APP = window.APP || {};
       const R = Math.max(50, Math.min(cx - margin, w - cx - margin, h / 2 - 14, opt.r || 999));
       const inner = opt.hole ? R * opt.hole : 0;
       const P = function (a, rr) { return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
+      /* labelMax：标签里过长的类目名截断为「前 N 字 + …」（悬停 tooltip 仍显示全名；不传则原样显示） */
+      const labelText = function (name) {
+        const str = String(name == null ? '' : name);
+        return opt.labelMax && str.length > opt.labelMax ? str.slice(0, opt.labelMax) + '…' : str;
+      };
       let a0 = -Math.PI / 2;
       let s = svgOpen(w, h);
       const positive = rows.filter(function (r) { return (r.value || 0) > 0; });
@@ -759,7 +765,8 @@ window.APP = window.APP || {};
       /* 两侧标签各自按 y 排序后强制最小间距，再画引线与文字（labels:false / insideLabels 时不画） */
       if (opt.labels !== false && !opt.insideLabels) ['left', 'right'].forEach(function (side) {
         const list = labels[side].sort(function (a, b) { return a.ly - b.ly; });
-        const gap = opt.labelGap || 30, top = 16, bottom = h - 16;
+        /* 三行紧凑标签（labelStack）的下两行文字落在 ly 之后约 26px，底部留白相应加大，避免压出画布 */
+        const gap = opt.labelGap || 30, top = 16, bottom = h - (opt.labelStack ? 32 : 16);
         const labelSize = opt.labelSize || 11;
         let prev = -1e9;
         list.forEach(function (L) {
@@ -784,14 +791,14 @@ window.APP = window.APP || {};
             /* 三行紧凑标注：名称 / 金额 / 占比 —— 数值直接标在图上，适合窄卡片 */
             const pctStack = (L.frac * 100).toFixed(opt.pctDigits == null ? 1 : opt.pctDigits) + '%';
             s += '<text x="' + tx + '" y="' + (L.ly - 2).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' +
-              labelSize + '" fill="' + L.color + '">' + esc(L.name) + '</text>';
+              labelSize + '" fill="' + L.color + '">' + esc(labelText(L.name)) + '</text>';
             s += '<text x="' + tx + '" y="' + (L.ly + 12).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' +
               labelSize + '" fill="' + L.color + '">' + esc(valTxt) + '</text>';
             s += '<text x="' + tx + '" y="' + (L.ly + 26).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' +
               labelSize + '" fill="' + L.color + '">' + esc(pctStack) + '</text>';
           } else {
             s += '<text x="' + tx + '" y="' + (L.ly - 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
-              L.color + '">' + esc(L.name) + '</text>';
+              L.color + '">' + esc(labelText(L.name)) + '</text>';
             s += '<text x="' + tx + '" y="' + (L.ly + 11).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
               L.color + '">' + esc(opt.labelValueFirst ? valTxt + ' · ' + pctTxt : pctTxt + ' (' + valTxt + ')') + '</text>';
           }
@@ -803,7 +810,7 @@ window.APP = window.APP || {};
         const fs = opt.insideLabelSize || 10;
         const x = L.x.toFixed(1);
         s += '<text x="' + x + '" y="' + (L.y - 9).toFixed(1) + '" text-anchor="middle" font-size="' + (fs + 1) +
-          '" font-weight="600" fill="#FFFFFF">' + esc(L.name) + '</text>';
+          '" font-weight="600" fill="#FFFFFF">' + esc(labelText(L.name)) + '</text>';
         s += '<text x="' + x + '" y="' + (L.y + 5).toFixed(1) + '" text-anchor="middle" font-size="' + fs +
           '" fill="#FFFFFF">' + esc(valTxt) + '</text>';
         s += '<text x="' + x + '" y="' + (L.y + 19).toFixed(1) + '" text-anchor="middle" font-size="' + fs +

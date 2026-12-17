@@ -15,6 +15,7 @@
     planKind: 'day',                 // 需用计划默认打开日常计划
     transferKind: 'out',             // 物资调拨默认展示调出
     usageKind: 'pick',               // 物资使用情况默认展示领料
+    assetFlow: 'out',                // 资产周转流向：调出对象 / 调入对象（页签切换）
     matBig: '', matMid: '', matSmall: '',
     settleView: 'chart',
     contractPage: 1                  // 合同明细分析当前页
@@ -218,7 +219,7 @@
     '调拨申请时间': 'applyDate', '调拨完成时间': 'transferDate', '处置日期': 'disposeDate',
     '是否办理总结算': 'isFinalSettle', '其他采购属性': 'otherAttr', '达处置条件': 'condition',
     '局评价等级': 'grade', '局评价结果': 'grade', '反向评价结果': 'reverseEval',
-    '保管人': 'keeperUser', '是否处置': 'disposed',
+    '保管人': 'keeperUser', '是否处置': 'disposed', '调拨方向': 'pjDir',
     /* 月度 / 日常需用计划的查询条件 → 行字段 */
     '物料分类': 'matSmall', '月度需用计划号': 'planCode', '需用计划号': 'planCode',
     '物料主数据编码': 'matCode', '物料描述': 'matDesc', '项目名称': 'project',
@@ -372,15 +373,27 @@
       if ('owner' in o) o.owner = unit + '项目部';
       if ('belong' in o) o.belong = p.org;
       if ('location' in o) o.location = city + '·' + wh(o.location);
-      /* 调拨：一方是本项目（三级），另一方是本项目所属二级单位；
-         调出 / 调入方向跟随单据类型，不再出现其它公司的项目 */
+      /* 调拨：调出 / 调入方向跟随单据类型。
+         资产调拨单（ZCDB-）：一方必须是本项目（页面右上角所选项目），另一方为其他项目
+         （取项目列表里除本项目外的前 4 个，按行序轮转；调拨对象环图统计「不含本项目」的一侧）；
+         物资调拨单保持原口径（另一方记为 公司本部），避免物资页签出现其它项目 */
       const isIn = o.transferType === '调入' || o.fromOrgType === '调入方';
       if ('outOrg' in o) o.outOrg = isIn ? p.org : unit;
       if ('inOrg' in o) o.inOrg = isIn ? unit : p.org;
       if ('outImpl' in o) o.outImpl = (isIn ? p.org : unit) + '物资部';
       if ('inImpl' in o) o.inImpl = (isIn ? unit : p.org) + '物资部';
-      if ('outProject' in o) o.outProject = isIn ? '公司本部' : p.name;
-      if ('inProject' in o) o.inProject = isIn ? p.name : '公司本部';
+      const isAssetTr = typeof o.transferCode === 'string' && o.transferCode.indexOf('ZCDB-') === 0;
+      if (isAssetTr) {
+        const allNames = D.projects.map(function (x) { return x.name; });
+        const others = allNames.filter(function (n) { return n !== p.name; });
+        const pi = Math.max(0, allNames.indexOf(p.name));
+        const other = others.length ? others[(i + pi) % Math.min(4, others.length)] : p.name;
+        if ('outProject' in o) o.outProject = isIn ? other : p.name;
+        if ('inProject' in o) o.inProject = isIn ? p.name : other;
+      } else {
+        if ('outProject' in o) o.outProject = isIn ? '公司本部' : p.name;
+        if ('inProject' in o) o.inProject = isIn ? p.name : '公司本部';
+      }
       return o;
     });
   }
@@ -800,27 +813,29 @@
     const settleAll = D.projectShared.pjUsageDist('settle');
     pjShareChart(root.querySelector('#pjSettleDist'), settleAll.slice(0, 8), '结算金额', '万元',
       { total: pjUsageTotal(settleAll) });
-    /* 资产页签：资产台账全数据（左 1/3 资产来源分布饼图 + 右 2/3 资产类别金额柱线图）、
-       资产周转情况（资产类别周转率柱线图）、资产处置（资产描述处置原值 + 占比）。
+    /* 资产页签：资产台账全数据（左 1/3 资产来源分布环状图 + 右 2/3 资产类别金额柱线图）、
+       资产周转情况（左 1/3 资产周转流向环状图 + 右 2/3 资产类别周转率柱线图）。
        两张 11 类柱线图占比悬殊，画布加高到 320；资产类别图再把左轴上限抬到最大值的 5 倍并取整，
        让占比折线始终落在柱顶数值之上不压字 */
     pjShareChart(root.querySelector('#pjAssetLedgerDist'), D.projectShared.pjAssetLedgerDist(p), '资产总额', '万元',
       { height: 320 });
-    /* 资产来源分布：环状图（hole 0.55，与页头「采购金额构成」环图同一环宽口径），金额与占比直接标在图上
-       （三行引线标签：名称 / 金额 / 占比），下方 ck-pielegend 只保留色块 + 名称 */
+    /* 资产来源分布 / 资产周转流向：同一套环状图样式（hole 0.55，三行引线标签：名称 / 金额 / 占比；
+       下方 ck-pielegend 只保留色块 + 名称）。周转流向按 PS.assetFlow 在 调出对象 / 调入对象 间切换 */
+    const pjRingOpt = { height: 230, cx: 0.5, margin: 80, hole: 0.55, labelSize: 10, labelGap: 40,
+      labelStack: true, digits: 1, pctDigits: 1, unit: '万元' };
     const assetSrcPie = root.querySelector('#pjAssetSrcPie');
-    if (assetSrcPie) {
-      D.pieChart(assetSrcPie, D.projectShared.pjAssetSourceDist(p), {
-        height: 230, cx: 0.5, margin: 80, hole: 0.55, labelSize: 10, labelGap: 40,
-        labelStack: true, digits: 1, pctDigits: 1, unit: '万元'
-      });
+    if (assetSrcPie) D.pieChart(assetSrcPie, D.projectShared.pjAssetSourceDist(p), pjRingOpt);
+    const assetFlowEl = root.querySelector('#pjAssetFlow');
+    if (assetFlowEl) {
+      const assetTg = D.projectShared.pjAssetTransferTargets(p);
+      const flowRows = PS.assetFlow === 'in' ? assetTg.in : assetTg.out;
+      /* 对方项目名较长：标签与图例截断为前 6 字 + …（tooltip / title 仍为全名） */
+      D.pieChart(assetFlowEl, flowRows, Object.assign({}, pjRingOpt, { labelMax: 6 }));
     }
     const assetTurnRows = D.projectShared.pjAssetTurnDist(p);
     const assetTurnMax = assetTurnRows.reduce(function (m, r) { return Math.max(m, r.value); }, 0);
     pjShareChart(root.querySelector('#pjAssetTurnDist'), assetTurnRows, '占用原值', '万元',
       { height: 320, yMax: Math.ceil(assetTurnMax * 5 / 1000) * 1000, barLabelGap: 2 });
-    pjShareChart(root.querySelector('#pjAssetDispDist'), D.projectShared.pjAssetDisposeDist(p), '处置原值', '万元',
-      { height: 320 });
 
     /* 资源页签：分供商经营类型（环形图 + 图例）+ 分供商分类（数量柱 + 项目占比折线），数据仅当前项目 */
     const supTypeEl = root.querySelector('#pjSupType');
@@ -892,6 +907,12 @@
       const uk = t.closest('[data-usagekind] [data-ukind]');
       if (uk) {
         PS.usageKind = uk.getAttribute('data-ukind');
+        D.render(); return;
+      }
+      /* 资产周转情况 · 资产周转流向：调出对象 / 调入对象 页签切换（只重绘本区块的环状图与图例） */
+      const af = t.closest('[data-atflow] [data-af]');
+      if (af) {
+        PS.assetFlow = af.getAttribute('data-af');
         D.render(); return;
       }
       /* 各列表的查询：只过滤本列表，命中数写回卡片与就地反馈（P0-2） */

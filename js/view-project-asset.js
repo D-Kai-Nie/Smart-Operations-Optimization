@@ -3,7 +3,7 @@
   'use strict';
   const S = D.projectShared;
   const esc = D.esc;
-  const PJ_ROWS = S.PJ_ROWS;
+  const PS = S.PS, PJ_ROWS = S.PJ_ROWS;
   const section = S.section;
   const pjFilter = S.pjFilter, pjListBlock = S.pjListBlock, pjPager = S.pjPager;
   const pjScopeRows = S.pjScopeRows, pjFilterRows = S.pjFilterRows, pjPageRows = S.pjPageRows;
@@ -25,24 +25,6 @@
   ];
   const PJ_ATRANS_DEF = ['idx', 'transferCode', 'assetCode', 'desc', 'assetStatus', 'outOrg', 'outProject',
     'inOrg', 'inProject', 'applyQty', 'outQty', 'amtNoTax'];
-
-  /* 资产处置（列表字段选择-资源+资产 state2） */
-  const PJ_ADISP_COLS = [
-    P_COL('idx', '序号', 56, { sticky: true }),
-    P_COL('disposeCode', '资产处置单号', 160, { sticky2: true, render: P_DOC('assetDispose') }),
-    P_COL('assetCode', '资产编号', 150), P_COL('batchCode', '批次编号', 160),
-    P_COL('desc', '资产描述', 220), P_COL('brand', '品牌', 100),
-    P_COL('otherAttr', '其他采购属性', 120), P_COL('assetStatus', '资产状态', 110),
-    P_COL('attr', '资产属性', 110), P_COL('category', '资产类别', 130),
-    P_NUM('actualQty', '实有数量', 110), P_NUM('turnedTimes', '已周转次数', 120),
-    P_COL('condition', '达处置条件', 120), P_NUM('origAmt', '原值(万元)', 120),
-    P_NUM('disposeQty', '处置数量', 110), P_NUM('usedYears', '已使用年限', 120),
-    P_COL('countType', '计数类型', 110), P_NUM('residual', '残值(万元)', 120),
-    P_COL('keeper', '保管信息', 180), P_COL('keeperUser', '保管人', 100),
-    P_NUM('netAmt', '净值(万元)', 120)
-  ];
-  const PJ_ADISP_DEF = ['idx', 'disposeCode', 'assetCode', 'desc', 'assetStatus', 'attr', 'category',
-    'actualQty', 'disposeQty', 'usedYears', 'origAmt', 'netAmt'];
 
   /* ---------- 筛选控件（与数据报表页同构件：真下拉 / 真日期，不是静态文字） ---------- */
 
@@ -158,14 +140,67 @@
         '<span class="ck-pielegend__name">' + esc(r.name) + '</span></span>';
     }).join('') + '</div>';
   }
-  /* 资产处置原值分布：按资产描述汇总处置原值（万元），降序 */
-  function pjAssetDisposeDist(p) {
-    const m = {};
-    pjScopeRows(D.genAssetDisposeRows(), p).forEach(function (r) {
-      m[r.desc] = D.round((m[r.desc] || 0) + (r.origAmt || 0), 1);
+  /* 资产调拨行（9.215）：调出项目 / 调入项目 一方必为本项目，另一方为其他项目；
+     附加「调拨方向」筛选值 pjDir：调入项目 = 本项目 → 只看调入；调出项目 = 本项目 → 只看调出 */
+  function pjAssetTransferRows(p) {
+    return pjScopeRows(D.genAssetTransferRows(), p).map(function (r) {
+      r.pjDir = r.inProject === p.name ? '只看调入' : (r.outProject === p.name ? '只看调出' : '');
+      return r;
     });
-    return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
-      .sort(function (a, b) { return b.value - a.value; });
+  }
+  const PJ_TARGET_COLORS = ['#4285F4', '#34A853', '#1F4E79', '#FB923C', '#EA4335', '#9B51E0'];
+  /* 资产周转流向分布（左 1/3 环状图）：
+     · 调出对象 = 调出项目为本项目的调拨行，按「调入项目」（不含本项目）汇总调拨金额（万元）；
+     · 调入对象 = 调入项目为本项目的调拨行，按「调出项目」（不含本项目）汇总调拨金额（万元） */
+  function pjAssetTransferTargets(p) {
+    const out = {}, inn = {};
+    pjAssetTransferRows(p).forEach(function (r) {
+      const amt = D.round((r.amtNoTax || 0) / 1e4, 1);
+      if (r.outProject === p.name && r.inProject !== p.name) {
+        out[r.inProject] = D.round((out[r.inProject] || 0) + amt, 1);
+      } else if (r.inProject === p.name && r.outProject !== p.name) {
+        inn[r.outProject] = D.round((inn[r.outProject] || 0) + amt, 1);
+      }
+    });
+    const pack = function (m) {
+      return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
+        .sort(function (a, b) { return b.value - a.value; })
+        .map(function (x, i) {
+          return { name: x.name, value: x.value, color: PJ_TARGET_COLORS[i % PJ_TARGET_COLORS.length] };
+        });
+    };
+    return { out: pack(out), in: pack(inn) };
+  }
+  /* 对方项目名过长：图上标签与图例统一截断为「前 6 字 + …」（悬停 title / tooltip 看全名） */
+  function pjFlowShort(name) {
+    const s = String(name || '');
+    return s.length > 6 ? s.slice(0, 6) + '…' : s;
+  }
+  /* 资产周转流向图例：与资产来源分布同一套 ck-pielegend（单行居中，只列 色块 + 名称，
+     金额与占比直接标在环状图画上；长项目名截断显示，title 保留全名） */
+  function pjAssetFlowLegend(rows) {
+    return '<div class="ck-pielegend pj-srcpie__legend">' + rows.map(function (r) {
+      return '<span class="ck-pielegend__item"><i style="background:' + r.color + '"></i>' +
+        '<span class="ck-pielegend__name" title="' + esc(r.name) + '">' + esc(pjFlowShort(r.name)) + '</span></span>';
+    }).join('') + '</div>';
+  }
+  /* 资产周转流向卡（资产周转情况 · 左 1/3）：调出对象 / 调入对象 两个方向用胶囊页签切换（PS.assetFlow） */
+  function assetFlowCard(p) {
+    const dir = PS.assetFlow === 'in' ? 'in' : 'out';
+    const tg = pjAssetTransferTargets(p);
+    const rows = dir === 'in' ? tg.in : tg.out;
+    return '<div class="dsc-card"><div class="dsc-card__header pj-flow__head">' +
+      '<div class="dsc-card__title">资产周转流向</div>' +
+      '<div class="dsc-card__extra"><span class="dsc-tabs dsc-tabs--pill pj-flow__tabs" data-atflow>' +
+      [['out', '调出对象'], ['in', '调入对象']].map(function (x) {
+        return '<div class="dsc-tabs__item' + (dir === x[0] ? ' dsc-tabs__item--active' : '') +
+          '" data-af="' + x[0] + '">' + x[1] + '</div>';
+      }).join('') + '</span></div></div>' +
+      '<div class="dsc-card__body pj-srcpie pj-flow">' +
+      '<div class="pj-flow__note">' + (dir === 'in' ? '按调出项目（不含本项目）' : '按调入项目（不含本项目）') +
+      ' · 调拨金额（万元）与占比</div>' +
+      '<div class="dsc-chart" id="pjAssetFlow" style="height:230px"></div>' +
+      pjAssetFlowLegend(rows) + '</div></div>';
   }
 
   function assetTab(p) {
@@ -174,12 +209,10 @@
     const rows = pjFilterRows('pj-asset', rowsAll);
     const view = pjPageRows('pj-asset', rows);
     const cols = D.colsOf('pj-asset', PJ_ASSET_COLS, PJ_ASSET_DEF);
-    const atRows = pjScopeRows(D.genAssetTransferRows(), p);
-    const dispRows = pjScopeRows(D.genAssetDisposeRows(), p);
-    /* 区块结构（9.206 / 9.207）：资产台账全数据置顶，三个区块均为「上图 → 中查 → 下表」
-       资产台账全数据 = 【左 1/3 资产来源分布饼图｜右 2/3 资产台账金额分布柱线图（11 类资产类别）】→ 查询 → 资产台账
-       资产周转情况   = 资产类别周转率柱线图 → 查询 → 资产调拨台账（无 TOP8 排名，列表铺满）
-       资产处置       = 资产处置原值分布柱线图 → 查询 → 资产处置台账 */
+    const atRows = pjAssetTransferRows(p);
+    /* 区块结构（9.206 / 9.207 / 9.215 / 9.216）：两个区块，均为「上图 → 中查 → 下表」（资产处置区块已整体去除）
+       资产台账全数据 = 【左 1/3 资产来源分布环状图｜右 2/3 资产台账金额分布柱线图（11 类资产分类）】→ 查询 → 资产台账
+       资产周转情况   = 【左 1/3 资产周转流向环状图（调出对象 / 调入对象页签切换）｜右 2/3 资产类别周转率柱线图】→ 查询 → 资产调拨台账 */
     return section('资产台账全数据',
         '<div class="dsc-split dsc-split--1-2 u-mb-lg">' +
         '<div class="dsc-card"><div class="dsc-card__header">' +
@@ -208,32 +241,26 @@
         }) + (rows.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>') +
         '</div>') +
       section('资产周转情况',
+        '<div class="dsc-split dsc-split--1-2 u-mb-lg">' +
+        assetFlowCard(p) +
         assetChartCard('pjAssetTurnDist', '资产类别周转率',
-          '按资产类别（项目资产分类 11 类）· 占用原值（万元）与占比 · 周转率口径见 PRD Q-08（待确认）',
-          '占用原值（万元）') +
+          '按资产类别（11 类）· 周转率口径见 PRD Q-08（待确认）',
+          '占用原值（万元）', true) +
+        '</div>' +
         pjListBlock({ title: '资产调拨台账', key: 'pj-atrans', rows: atRows, last: true,
           tip: '调拨总额 / 原值总额 双口径',
-          fields: [['资产调拨单'], ['资产编号'], ['调出公司'], ['调入公司']],
+          fields: [['资产调拨单'], ['调拨方向', ['只看调入', '只看调出']], ['资产编号'], ['调出公司'], ['调入公司']],
           more: [['调出项目'], ['调出项目实施单位'], ['调入项目'], ['调入项目实施单位'],
             ['资产属性', D.DICT.assetTransferAttrs], ['资产类别', D.DICT.assetTransferCategories],
-            ['资产状态'], ['调拨申请时间'], ['调拨完成时间']] })) +
-      section('资产处置',
-        assetChartCard('pjAssetDispDist', '资产处置原值分布',
-          '按资产描述 · 处置原值（万元）与占比', '处置原值（万元）') +
-        pjListBlock({ title: '资产处置台账', key: 'pj-adisp', rows: dispRows, last: true,
-          tip: '达处置条件的资产方可发起处置',
-          fields: [['资产处置单'], ['资产编号'], ['资产状态'], ['达处置条件']],
-          more: [['资产属性', D.DICT.assetTransferAttrs], ['资产类别', D.DICT.assetTransferCategories],
-            ['品牌'], ['其他采购属性'], ['存放地点'], ['保管人'], ['处置日期']] }));
+            ['资产状态'], ['调拨申请时间'], ['调拨完成时间']] }));
   }
 
 
   D.projectLists['pj-asset'] = { cols: PJ_ASSET_COLS, def: PJ_ASSET_DEF, title: '资产台账全数据' };
   D.projectLists['pj-atrans'] = { cols: PJ_ATRANS_COLS, def: PJ_ATRANS_DEF, title: '资产调拨台账' };
-  D.projectLists['pj-adisp'] = { cols: PJ_ADISP_COLS, def: PJ_ADISP_DEF, title: '资产处置台账' };
   D.projectShared.pjAssetTurnDist = pjAssetClassDist;
   D.projectShared.pjAssetLedgerDist = pjAssetClassDist;
   D.projectShared.pjAssetSourceDist = pjAssetSourceDist;
-  D.projectShared.pjAssetDisposeDist = pjAssetDisposeDist;
+  D.projectShared.pjAssetTransferTargets = pjAssetTransferTargets;
   D.projectTabs.asset = assetTab;
 })(window.APP);
