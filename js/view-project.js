@@ -217,7 +217,8 @@
     '处理日期': 'date', '退货日期': 'date', '结算日期': 'date', '合同签订日期': 'date',
     '调拨申请时间': 'applyDate', '调拨完成时间': 'transferDate', '处置日期': 'disposeDate',
     '是否办理总结算': 'isFinalSettle', '其他采购属性': 'otherAttr', '达处置条件': 'condition',
-    '局评价等级': 'grade', '局评价结果': 'grade', '保管人': 'keeperUser', '是否处置': 'disposed',
+    '局评价等级': 'grade', '局评价结果': 'grade', '反向评价结果': 'reverseEval',
+    '保管人': 'keeperUser', '是否处置': 'disposed',
     /* 月度 / 日常需用计划的查询条件 → 行字段 */
     '物料分类': 'matSmall', '月度需用计划号': 'planCode', '需用计划号': 'planCode',
     '物料主数据编码': 'matCode', '物料描述': 'matDesc', '项目名称': 'project',
@@ -805,12 +806,12 @@
        让占比折线始终落在柱顶数值之上不压字 */
     pjShareChart(root.querySelector('#pjAssetLedgerDist'), D.projectShared.pjAssetLedgerDist(p), '资产总额', '万元',
       { height: 320 });
-    /* 资产来源分布：缩小后的饼图，金额与占比直接标在图上（三行引线标签：名称 / 金额 / 占比），
-       下方 ck-pielegend 只保留色块 + 名称 */
+    /* 资产来源分布：环状图（hole 0.55，与页头「采购金额构成」环图同一环宽口径），金额与占比直接标在图上
+       （三行引线标签：名称 / 金额 / 占比），下方 ck-pielegend 只保留色块 + 名称 */
     const assetSrcPie = root.querySelector('#pjAssetSrcPie');
     if (assetSrcPie) {
       D.pieChart(assetSrcPie, D.projectShared.pjAssetSourceDist(p), {
-        height: 230, cx: 0.5, margin: 80, labelSize: 10, labelGap: 40,
+        height: 230, cx: 0.5, margin: 80, hole: 0.55, labelSize: 10, labelGap: 40,
         labelStack: true, digits: 1, pctDigits: 1, unit: '万元'
       });
     }

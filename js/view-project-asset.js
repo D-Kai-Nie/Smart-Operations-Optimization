@@ -46,26 +46,42 @@
 
   /* ---------- 筛选控件（与数据报表页同构件：真下拉 / 真日期，不是静态文字） ---------- */
 
+  /* 资产台账「盘点信息」：同一资产可能多次盘点（盘点方案编号 1~4 张），最多显示 2 张，
+     其余以省略号收起（悬停看全部编号） */
+  function pjAssetInvText(v) {
+    const list = Array.isArray(v) ? v : (v ? String(v).split('、') : []);
+    if (!list.length) return '—';
+    const head = list.slice(0, 2).map(esc).join('、');
+    if (list.length <= 2) return head;
+    return head + '<span class="dsc-more" title="全部 ' + list.length + ' 张：' + esc(list.join('、')) + '">…</span>';
+  }
+
   const PJ_ASSET_COLS = [
     P_COL('idx', '序号', 56, { sticky: true }),
     P_COL('assetCode', '资产编码', 150, { sticky2: true, link: true }),
-    P_COL('desc', '资产描述', 170), P_COL('attr', '资产属性', 100), P_COL('brand', '资产品牌', 100),
-    P_COL('sourceOrg', '来源单位', 130), P_COL('category', '资产类别', 130),
-    P_COL('subCategory', '资产二级类别', 130), P_COL('sourceType', '来源类型', 100),
+    /* 字段更名（9.211）：原「资产类别」（项目固定资产 / 项目非固定资产）→ 资产属性（category）；
+       数据字典《项目资产分类》11 类 → 资产分类（assetCat）；原 固定 / 非固定 的 attr 字段移出本表。
+       9.212：去掉 操作 / 资产二级类别；是否验收 / 是否盘点 / 是否调拨 / 是否处置 →
+       验收信息（acceptCode）/ 盘点信息（invPlanCode）/ 调拨信息（transferCode）/ 处置信息（disposeCode），
+       值改为对应单据号；资产总数 → 资产数量、资产总额(万元) → 资产原值、保管单位 → 保管人（keeperUser）；
+       新增 原值单价（元 = 资产原值 × 10000 ÷ 资产数量） */
+    P_COL('category', '资产属性', 130), P_COL('assetCat', '资产分类', 130),
+    P_COL('desc', '资产描述', 170), P_COL('brand', '资产品牌', 100),
+    P_COL('sourceOrg', '来源单位', 130), P_COL('sourceType', '来源类型', 100),
     P_COL('location', '存放地点', 130), P_COL('implOrg', '实施单位', 130),
-    P_NUM('assetAmt', '资产总额(万元)', 140), P_COL('keeper', '保管单位', 130), P_COL('user', '使用人', 90),
-    P_NUM('assetCount', '资产总数', 110), P_COL('origCode', '原资产编码', 140),
+    P_NUM('assetAmt', '资产原值', 140), P_NUM('origUnitPrice', '原值单价(元)', 130),
+    P_COL('keeperUser', '保管人', 100), P_COL('user', '使用人', 90),
+    P_NUM('assetCount', '资产数量', 110), P_COL('origCode', '原资产编码', 140),
     P_NUM('usingCount', '在用数量', 100), P_NUM('scrapCount', '报废数量', 100),
     P_NUM('idleCount', '闲置数量', 100), P_NUM('repairCount', '维保数量', 100),
-    P_COL('acceptStatus', '是否验收', 110), P_COL('invStatus', '是否盘点', 110),
-    P_COL('transferType', '是否调拨', 110), P_NUM('disposeAmt', '是否处置', 120),
-    P_NUM('buyAmt', '资产购置金额(万元)', 160), P_NUM('depAmt', '调拨摊销折旧金额(万元)', 190),
-    P_COL('op', '操作', 100, { render: function (v, row) {
-      return '<span class="dsc-table__link" data-asset-doc="' + esc(row.assetCode) + '">查看单据</span>';
-    } })
+    P_COL('acceptCode', '验收信息', 170),
+    P_COL('invPlanCode', '盘点信息', 280, { render: pjAssetInvText }),
+    P_COL('transferCode', '调拨信息', 170),
+    P_COL('disposeCode', '处置信息', 150),
+    P_NUM('buyAmt', '资产购置金额(万元)', 160), P_NUM('depAmt', '调拨摊销折旧金额(万元)', 190)
   ];
-  const PJ_ASSET_DEF = ['idx', 'assetCode', 'category', 'desc', 'location', 'keeper',
-    'assetAmt', 'assetCount', 'acceptStatus', 'invStatus', 'op'];
+  const PJ_ASSET_DEF = ['idx', 'assetCode', 'category', 'assetCat', 'desc', 'location', 'keeperUser',
+    'assetAmt', 'assetCount', 'origUnitPrice', 'acceptCode', 'invPlanCode'];
 
   /* ============================================================
      关联单据弹窗（Axure《项目驾驶舱》里的 7 个联动弹窗：
@@ -88,13 +104,30 @@
      台账生成器的来源类型只有 采购 / 调拨（资产明细表口径只保留 采购 / 调拨）；
      项目台账按行序把每 7 行的第 5 行（下标 4 / 11 / 18 / 25，均为采购来源）归为「其他」
      （现场自制 / 接受捐赠 / 盘盈等），台账列表的隐藏列「来源类型」与资产来源分布饼图同源 */
+  function pjGcd(a, b) {
+    while (b) { const t = a % b; a = b; b = t; }
+    return a;
+  }
   function pjAssetLedgerRows(p) {
     return pjScopeRows(D.genAssetRows(30), p).map(function (r, i) {
-      return i % 7 === 4 ? Object.assign({}, r, { sourceType: '其他' }) : r;
+      const o = i % 7 === 4 ? Object.assign({}, r, { sourceType: '其他' }) : Object.assign({}, r);
+      /* 资产原值 = 资产数量 × 原值单价（9.213）：
+         先按 原值 ÷ 数量 算出原值单价（元），取整到 100 ÷ gcd(数量, 100) 元的步长
+         （保证 数量 × 单价 恰为 100 元的整数倍 → 原值（万元）正好 2 位小数），
+         再由「数量 × 原值单价」反算资产原值，使列表三列数值严格对齐、可直接验算 */
+      const cnt = o.assetCount || 0;
+      if (cnt) {
+        const step = 100 / pjGcd(cnt, 100);
+        o.origUnitPrice = Math.round((o.assetAmt || 0) * 10000 / cnt / step) * step;
+        o.assetAmt = D.round(cnt * o.origUnitPrice / 10000, 2);
+      } else {
+        o.origUnitPrice = 0;
+      }
+      return o;
     });
   }
-  /* 资产类别金额分布（台账图 / 周转图共用同一口径）：类别取数据字典《项目资产类别》11 类
-     （项目资产类别.png，顺序一致），按台账明细的资产分类 assetCat 汇总资产总额（万元） */
+  /* 资产分类金额分布（资产台账金额分布图 / 资产类别周转率图共用同一口径）：类别取数据字典
+     《项目资产分类》11 类（项目资产类别.png，顺序一致），按台账明细的资产分类 assetCat 汇总资产总额（万元） */
   function pjAssetClassDist(p) {
     const m = {};
     pjAssetLedgerRows(p).forEach(function (r) {
@@ -155,14 +188,15 @@
         '<div class="dsc-card__body pj-srcpie"><div class="dsc-chart" id="pjAssetSrcPie" style="height:230px"></div>' +
         pjAssetSourceLegend(pjAssetSourceDist(p)) + '</div></div>' +
         assetChartCard('pjAssetLedgerDist', '资产台账金额分布',
-          '按资产类别（项目资产分类 11 类）· 资产总额（万元）与占比', '资产总额（万元）', true) +
+          '按资产分类（项目资产分类 11 类）· 资产总额（万元）与占比', '资产总额（万元）', true) +
         '</div>' +
-        pjFilter([['资产状态'], ['资产属性', D.DICT.assetAttrs], ['资产类别'],
-            ['存放地点', D.DICT.assetLocations]],
-          [['保管单位'], ['使用人'],
-            ['是否验收', D.DICT.assetAcceptStatuses],
-            ['是否盘点', D.DICT.assetInvStatuses],
-            ['是否调拨', D.DICT.assetTransferDirections], ['是否处置']],
+        /* 查询条件与台账字段对齐（9.212）：更多条件里的 保管单位 → 保管人；是否验收 / 是否盘点 /
+           是否调拨 / 是否处置 → 验收信息 / 盘点信息 / 调拨信息 / 处置信息（按单据号文本包含查询）；
+           9.213：主条件新增「资产编码」（文本输入，按资产编码包含匹配） */
+        pjFilter([['资产编码'], ['资产状态'], ['资产属性', D.DICT.assetLedgerCategories],
+            ['资产分类', D.ASSET_CAT_NAMES], ['存放地点', D.DICT.assetLocations]],
+          [['保管人', D.DICT.people.extended], ['使用人'],
+            ['验收信息'], ['盘点信息'], ['调拨信息'], ['处置信息']],
           undefined, 'pj-asset') +
         '<div class="dsc-card"><div class="dsc-card__header">' +
         '<div class="dsc-card__title">资产台账</div>' +

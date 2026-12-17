@@ -23,7 +23,6 @@
     P_COL('grade', '局评价结果', 140, { render: pjSupScoreText }),
     P_COL('reverseEval', '反向评价结果', 150, { render: pjSupRevText }),
     P_COL('matBig', '物料大类', 130), P_COL('matMid', '物料中类', 120), P_COL('matSmall', '物料小类', 120),
-    P_COL('matCode', '物料编码', 140), P_COL('matDesc', '物料描述', 180),
     P_NUM('signCount', '合同签订份数', 120),
     P_NUM('contractAmt', '合同金额', 130), P_NUM('perfAmt', '履约金额', 130),
     P_NUM('perfRate', '履约率', 100, { pct: true }),
@@ -32,7 +31,7 @@
     P_NUM('mentionCount', '提述次数', 110)
   ];
   /* 默认列：分供商 → 分类 → 局评价结果 → 反向评价结果 → 物料小类 → 合同 / 履约 / 支付 / 次数类；
-     物料大类、物料中类（及物料编码 / 物料描述）仅作为设置列中的隐藏字段 */
+     物料大类、物料中类仅作为设置列中的隐藏字段（物料编码 / 物料描述字段已移除，见 9.210） */
   const PJ_SUP_DEF = ['idx', 'name', 'cat', 'grade', 'reverseEval', 'matSmall',
     'signCount', 'contractAmt', 'perfAmt', 'perfRate', 'payAmt', 'payRate',
     'claimCount', 'badReturnCount', 'mentionCount'];
@@ -154,8 +153,10 @@
       '<div class="dsc-card__extra">按分供商分类 · 单位：家 / 占比</div></div>' +
       '<div class="dsc-card__body"><div class="dsc-chart" id="pjSupClass" style="height:280px"></div></div></div>' +
       '</div>' +
-      pjFilter([['分供商'], ['分供商分类'], ['局评价结果'], ['物料分类']],
-        [['物料编码'], ['项目名称']], undefined, 'pj-supplier') +
+      /* 查询条件（9.210）：去掉 物料编码 / 项目名称（列表已无对应字段），新增 反向评价结果；
+         无「更多」条件 → 不再渲染展开入口 */
+      pjFilter([['分供商'], ['分供商分类'], ['局评价结果'], ['反向评价结果'], ['物料分类']],
+        [], false, 'pj-supplier') +
       '<div class="dsc-card"><div class="dsc-card__header">' +
       '<div class="dsc-card__title">资源履约质量表</div>' +
       '<div class="dsc-card__extra">' +

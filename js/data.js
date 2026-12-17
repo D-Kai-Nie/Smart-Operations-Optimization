@@ -929,7 +929,7 @@ window.APP = window.APP || {};
         : '—';
       const acceptPrefix = attr === '固定' ? 'GZYS-' + y + '-' : 'FGZYS-' + y + '-';
       const qu = assetQty(i, sub);
-      return {
+      const row = {
         org2: p.org, org3: p.subOrg, implOrg: p.org, project: p.name,
         /* 资产编码规则：PC-YYYYMMDD-########（中段日期，后段 8 位流水）；编码年份 = 购置年 */
         assetCode: 'PC-' + (y - 1) + String(1 + i % 9).padStart(2, '0') + String(1 + (i * 7) % 28).padStart(2, '0') +
@@ -983,6 +983,10 @@ window.APP = window.APP || {};
         assetCat: ac.name,
         assetSubCat: sub
       };
+      /* 处置信息 = 处置单号：已处置（disposed = 是）的资产才有，编号规则同资产处置台账 CZ-2026#####；
+         在对象构造之后派生，不改变随机序列（否则会影响后续行数据） */
+      row.disposeCode = row.disposed === '是' ? 'CZ-' + (202600000 + i * 47) : '—';
+      return row;
     }, year === 2025 ? 7201 : 0).filter(function (r) { return filter ? filter(r) : true; });
   };
 
