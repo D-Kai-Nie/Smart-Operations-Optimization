@@ -630,6 +630,12 @@ select.dsc-field {
 /* 两栏 / 三栏分栏 */
 .dsc-split { display: grid; gap: var(--sp-2xl); }
 .dsc-split--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dsc-split--1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+/* 资产台账全数据：左 1/3 资产来源饼图卡与右 2/3 柱线图卡等高，饼图 + 图例在卡内纵向居中 */
+.dsc-split--1-2 > .dsc-card { display: flex; flex-direction: column; }
+.pj-srcpie { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+.pj-srcpie .ck-pielegend { flex-direction: row; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 2px; }
+.pj-srcpie .ck-pielegend__name { flex: 0 0 auto; }
 .dsc-split--2-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .dsc-split--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1600px) { .dsc-split--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -937,28 +943,6 @@ select.dsc-field {
   .pj-ranks .ck-table { font-size: 12px; }
   .pj-ranks .ck-table th, .pj-ranks .ck-table td { padding: 0 8px; height: 32px; }
   .pj-ranks .pj-sup-rank__scroll { max-height: 352px; }
-}
-
-/* ---------- 项目驾驶舱：资产周转情况 / 列表旁排名 ---------- */
-.pj-assetmix { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--sp-md); align-items: center; }
-.pj-assetmix__legend { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
-.pj-assetmix__item { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
-.pj-assetmix__item i { width: 8px; height: 8px; border-radius: 2px; }
-.pj-assetmix__item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4A5568; }
-.pj-assetmix__item b { color: #334155; font-variant-numeric: tabular-nums; }
-.pj-listsplit {
-  display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--sp-lg);
-  padding: 0 var(--sp-xl) var(--sp-lg); align-items: start;
-}
-.pj-listsplit__main { min-width: 0; }
-.pj-listsplit__rank .pj-rank { border: 0; background: transparent; padding: 0; }
-.pj-listsplit__rank .pj-rank__title { font-size: 13px; }
-@media (max-width: 1500px) {
-  /* 窄屏下环图 + 明细表改为上下排列：右栏若继续按 2:3 只剩 ~600px，
-     8 列资产明细只能露出前 4 列；堆叠后表格可用整卡宽度 */
-  .pj-assetsplit { grid-template-columns: minmax(0, 1fr); }
-  .pj-assetmix { grid-template-columns: 220px minmax(0, 1fr); }
-  .pj-listsplit { grid-template-columns: minmax(0, 1fr) 190px; padding: 0 var(--sp-lg) var(--sp-lg); }
 }
 
 /* 项目结算明细：多级合并表（基本信息 → 关联信息 → 明细信息） */

@@ -17,8 +17,7 @@
     usageKind: 'pick',               // 物资使用情况默认展示领料
     matBig: '', matMid: '', matSmall: '',
     settleView: 'chart',
-    contractPage: 1,                 // 合同明细分析当前页
-    assetDoc: 'transfer'             // 资产页签：资产调拨 / 资产处置
+    contractPage: 1                  // 合同明细分析当前页
   };
   D.projectState = PS;
 
@@ -572,13 +571,6 @@
   D.projectLists = D.projectLists || {};
   const PJ_LISTS = D.projectLists;
 
-  const PJ_ASSET_MIX = [
-    { name: '管材', value: 55.04, color: '#4285F4' },
-    { name: '电线电缆', value: 34.97, color: '#1F4E79' },
-    { name: '电气线路敷设材料', value: 4.50, color: '#34A853' },
-    { name: '零星材料', value: 3.34, color: '#FB923C' },
-    { name: '光源、灯具、开关', value: 2.15, color: '#EA4335' }
-  ];
   /* ---------- 跨页签共享：页签模块从这里取渲染原语 ---------- */
   D.projectTabs = {};
   D.projectShared = {
@@ -590,7 +582,7 @@
     pjScopeRows: pjScopeRows, pjFilterRows: pjFilterRows, pjPageRows: pjPageRows,
     pjAggTop: pjAggTop, pjRankCard: pjRankCard,
     PJ_FILTERS: PJ_FILTERS, PJ_HINTS: PJ_HINTS, PJ_ROWS: PJ_ROWS,
-    PJ_PLAN_MIX: PJ_PLAN_MIX, PJ_ASSET_MIX: PJ_ASSET_MIX
+    PJ_PLAN_MIX: PJ_PLAN_MIX
   };
 
   /* ============================================================
@@ -707,14 +699,6 @@
       }
     });
 
-    /* 资产周转情况：物料类别占用原值构成（环图，替代原 5 类别等差柱线图） */
-    const am = root.querySelector('#pjAssetMix');
-    if (am) {
-      D.pieChart(am, PJ_ASSET_MIX, {
-        height: 220, hole: 0.55, labels: false, cx: 0.5, digits: 2, unit: '%'
-      });
-    }
-
     const fulfillRateM = projMetrics(p).filter(function (m) { return m.name === '集中采购率'; })[0] || { value: 0 };
     [['pjBig', 1], ['pjMid', 2], ['pjSmall', 3]].forEach(function (pair) {
       const el = root.querySelector('#' + pair[0]);
@@ -764,9 +748,9 @@
             color: '#D0021B', type: 'line', axis: 'right', unit: '%' }
         ]
       }, {
-        height: 230, yDigits: 0, yUnit: '', yMax: opts.yMax != null ? opts.yMax : Math.ceil(maxV * 1.8),
+        height: opts.height || 230, yDigits: 0, yUnit: '', yMax: opts.yMax != null ? opts.yMax : Math.ceil(maxV * 1.8),
         y2Max: maxPct, dataLabels: true, dataLabelUnit: !!opts.units,
-        barLabelSize: 9, barLabelInside: true,
+        barLabelSize: 9, barLabelInside: true, barLabelGap: opts.barLabelGap,
         barLabelInsideMin: opts.units ? 10 : (opts.labelInsideMin || 18),
         barLabelInsideOffset: opts.units ? 9 : (opts.labelInsideOffset || 15),
         labelColor: '#4A5568',
@@ -815,6 +799,27 @@
     const settleAll = D.projectShared.pjUsageDist('settle');
     pjShareChart(root.querySelector('#pjSettleDist'), settleAll.slice(0, 8), '结算金额', '万元',
       { total: pjUsageTotal(settleAll) });
+    /* 资产页签：资产台账全数据（左 1/3 资产来源分布饼图 + 右 2/3 资产类别金额柱线图）、
+       资产周转情况（资产类别周转率柱线图）、资产处置（资产描述处置原值 + 占比）。
+       两张 11 类柱线图占比悬殊，画布加高到 320；资产类别图再把左轴上限抬到最大值的 5 倍并取整，
+       让占比折线始终落在柱顶数值之上不压字 */
+    pjShareChart(root.querySelector('#pjAssetLedgerDist'), D.projectShared.pjAssetLedgerDist(p), '资产总额', '万元',
+      { height: 320 });
+    /* 资产来源分布：缩小后的饼图，金额与占比直接标在图上（三行引线标签：名称 / 金额 / 占比），
+       下方 ck-pielegend 只保留色块 + 名称 */
+    const assetSrcPie = root.querySelector('#pjAssetSrcPie');
+    if (assetSrcPie) {
+      D.pieChart(assetSrcPie, D.projectShared.pjAssetSourceDist(p), {
+        height: 230, cx: 0.5, margin: 80, labelSize: 10, labelGap: 40,
+        labelStack: true, digits: 1, pctDigits: 1, unit: '万元'
+      });
+    }
+    const assetTurnRows = D.projectShared.pjAssetTurnDist(p);
+    const assetTurnMax = assetTurnRows.reduce(function (m, r) { return Math.max(m, r.value); }, 0);
+    pjShareChart(root.querySelector('#pjAssetTurnDist'), assetTurnRows, '占用原值', '万元',
+      { height: 320, yMax: Math.ceil(assetTurnMax * 5 / 1000) * 1000, barLabelGap: 2 });
+    pjShareChart(root.querySelector('#pjAssetDispDist'), D.projectShared.pjAssetDisposeDist(p), '处置原值', '万元',
+      { height: 320 });
 
     /* 资源页签：分供商经营类型（环形图 + 图例）+ 分供商分类（数量柱 + 项目占比折线），数据仅当前项目 */
     const supTypeEl = root.querySelector('#pjSupType');
@@ -886,13 +891,6 @@
       const uk = t.closest('[data-usagekind] [data-ukind]');
       if (uk) {
         PS.usageKind = uk.getAttribute('data-ukind');
-        D.render(); return;
-      }
-      /* 资产调拨 / 资产处置：同一区块内切换一张表（Axure 是页签 + 宽表） */
-      const pdoc = t.closest('[data-pdoc]');
-      if (pdoc) {
-        PS.assetDoc = pdoc.getAttribute('data-pdoc');
-        pjPageOf('pj-atrans').page = 1; pjPageOf('pj-adisp').page = 1;
         D.render(); return;
       }
       /* 各列表的查询：只过滤本列表，命中数写回卡片与就地反馈（P0-2） */

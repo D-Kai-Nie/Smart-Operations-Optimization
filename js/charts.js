@@ -389,7 +389,8 @@ window.APP = window.APP || {};
                避免金额与百分比在柱顶附近互相压字。柱子太矮时仍回落到柱顶上方。 */
             const inside = !!opt.barLabelInside && hgt >= (opt.barLabelInsideMin || 26);
             s += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' +
-              (inside ? y + (opt.barLabelInsideOffset || 15) : y - 5).toFixed(1) +
+              (inside ? y + (opt.barLabelInsideOffset || 15)
+                : y - (opt.barLabelGap == null ? 5 : opt.barLabelGap)).toFixed(1) +
               '" text-anchor="middle" font-size="' + (inside ? (opt.barLabelSize || 10) : 11) + '" fill="' +
               (inside ? (opt.barLabelInsideColor || '#FFFFFF') : (opt.labelColor || '#7FE7FF')) + '">' +
               esc(fmt(v, opt.yDigits == null ? 0 : opt.yDigits)) + esc(unitTxt) + '</text>';
@@ -694,8 +695,9 @@ window.APP = window.APP || {};
       const h = opt.height || 300;
       const total = rows.reduce(function (a, r) { return a + (r.value || 0); }, 0) || 1;
       const cx = w * (opt.cx || 0.46), cy = h / 2;
-      /* 默认两侧各留 110px 放引线标签；labels:false 时改由外部图例承担，只需留 20px */
-      const margin = opt.labels === false ? 20 : 110;
+      /* 默认两侧各留 110px 放引线标签；labels:false 时改由外部图例承担，
+         insideLabels 时标签画在扇区内部，两者都只需留 20px；opt.margin 可自定义留白 */
+      const margin = (opt.labels === false || opt.insideLabels) ? 20 : (opt.margin || 110);
       const R = Math.max(50, Math.min(cx - margin, w - cx - margin, h / 2 - 14, opt.r || 999));
       const inner = opt.hole ? R * opt.hole : 0;
       const P = function (a, rr) { return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
@@ -719,6 +721,7 @@ window.APP = window.APP || {};
         return;
       }
       const labels = { left: [], right: [] };
+      const inside = [];
       rows.forEach(function (r, i) {
         const frac = (r.value || 0) / total;
         const a1 = a0 + frac * Math.PI * 2;
@@ -740,6 +743,12 @@ window.APP = window.APP || {};
         }
         /* 引线 + 标签（先收集，最后统一做纵向去重叠） */
         const am = (a0 + a1) / 2;
+        /* 扇区内标签（opt.insideLabels）：类目名 + 金额 + 占比画在扇区内部，窄卡片不放引线标签 */
+        if (opt.insideLabels && frac >= (opt.insideMin == null ? 0.08 : opt.insideMin)) {
+          inside.push({ name: r.name, value: r.value || 0, frac: frac,
+            x: cx + Math.cos(am) * R * (opt.insideRadius || 0.62),
+            y: cy + Math.sin(am) * R * (opt.insideRadius || 0.62) });
+        }
         const e0 = P(am, R + 2), e1 = P(am, R + 16);
         labels[Math.cos(am) >= 0 ? 'right' : 'left'].push({
           color: color, name: r.name, frac: frac, value: r.value,
@@ -747,8 +756,8 @@ window.APP = window.APP || {};
         });
         a0 = a1;
       });
-      /* 两侧标签各自按 y 排序后强制最小间距，再画引线与文字（labels:false 时不画） */
-      if (opt.labels !== false) ['left', 'right'].forEach(function (side) {
+      /* 两侧标签各自按 y 排序后强制最小间距，再画引线与文字（labels:false / insideLabels 时不画） */
+      if (opt.labels !== false && !opt.insideLabels) ['left', 'right'].forEach(function (side) {
         const list = labels[side].sort(function (a, b) { return a.ly - b.ly; });
         const gap = opt.labelGap || 30, top = 16, bottom = h - 16;
         const labelSize = opt.labelSize || 11;
@@ -771,11 +780,34 @@ window.APP = window.APP || {};
           const pctTxt = (L.frac * 100).toFixed(2) + '%';
           s += '<polyline points="' + L.ax.toFixed(1) + ',' + L.ay.toFixed(1) + ' ' + elbow + ',' + L.ly.toFixed(1) +
             ' ' + tx + ',' + L.ly.toFixed(1) + '" fill="none" stroke="' + L.color + '" stroke-width="1"/>';
-          s += '<text x="' + tx + '" y="' + (L.ly - 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
-            L.color + '">' + esc(L.name) + '</text>';
-          s += '<text x="' + tx + '" y="' + (L.ly + 11).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
-            L.color + '">' + esc(opt.labelValueFirst ? valTxt + ' · ' + pctTxt : pctTxt + ' (' + valTxt + ')') + '</text>';
+          if (opt.labelStack) {
+            /* 三行紧凑标注：名称 / 金额 / 占比 —— 数值直接标在图上，适合窄卡片 */
+            const pctStack = (L.frac * 100).toFixed(opt.pctDigits == null ? 1 : opt.pctDigits) + '%';
+            s += '<text x="' + tx + '" y="' + (L.ly - 2).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' +
+              labelSize + '" fill="' + L.color + '">' + esc(L.name) + '</text>';
+            s += '<text x="' + tx + '" y="' + (L.ly + 12).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' +
+              labelSize + '" fill="' + L.color + '">' + esc(valTxt) + '</text>';
+            s += '<text x="' + tx + '" y="' + (L.ly + 26).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' +
+              labelSize + '" fill="' + L.color + '">' + esc(pctStack) + '</text>';
+          } else {
+            s += '<text x="' + tx + '" y="' + (L.ly - 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
+              L.color + '">' + esc(L.name) + '</text>';
+            s += '<text x="' + tx + '" y="' + (L.ly + 11).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + labelSize + '" fill="' +
+              L.color + '">' + esc(opt.labelValueFirst ? valTxt + ' · ' + pctTxt : pctTxt + ' (' + valTxt + ')') + '</text>';
+          }
         });
+      });
+      inside.forEach(function (L) {
+        const valTxt = fmt(L.value, opt.digits) + (opt.unit || '');
+        const pctTxt = (L.frac * 100).toFixed(opt.pctDigits == null ? 1 : opt.pctDigits) + '%';
+        const fs = opt.insideLabelSize || 10;
+        const x = L.x.toFixed(1);
+        s += '<text x="' + x + '" y="' + (L.y - 9).toFixed(1) + '" text-anchor="middle" font-size="' + (fs + 1) +
+          '" font-weight="600" fill="#FFFFFF">' + esc(L.name) + '</text>';
+        s += '<text x="' + x + '" y="' + (L.y + 5).toFixed(1) + '" text-anchor="middle" font-size="' + fs +
+          '" fill="#FFFFFF">' + esc(valTxt) + '</text>';
+        s += '<text x="' + x + '" y="' + (L.y + 19).toFixed(1) + '" text-anchor="middle" font-size="' + fs +
+          '" fill="#FFFFFF">' + esc(pctTxt) + '</text>';
       });
       s += '</svg>';
       render(el, s);
