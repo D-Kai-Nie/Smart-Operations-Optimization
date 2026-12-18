@@ -73,15 +73,6 @@
 
   /* 资产柱线图卡片：与物资 / 采购页签同款「蓝柱 + 占比红折线」卡头 + 图例；
      inSplit=true 时用于并排分栏（卡片自身不再带下边距，由外层分栏控制） */
-  function assetChartCard(id, title, extra, barName, inSplit) {
-    return '<div class="dsc-card' + (inSplit ? '' : ' u-mb-lg') + '"><div class="dsc-card__header">' +
-      '<div class="dsc-card__title">' + esc(title) + '</div>' +
-      '<div class="dsc-card__extra">' + esc(extra) + '</div></div>' +
-      '<div class="dsc-card__body"><div class="dsc-chart" id="' + id + '" style="height:320px"></div>' +
-      '<div class="ck-legend">' +
-      '<span><i style="background:#2468F2"></i>' + esc(barName) + '</span>' +
-      '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>';
-  }
   /* 项目资产台账 30 条明细：在生成器数据上补齐「其他」来源。
      台账生成器的来源类型只有 采购 / 调拨（资产明细表口径只保留 采购 / 调拨）；
      项目台账按行序把每 7 行的第 5 行（下标 4 / 11 / 18 / 25，均为采购来源）归为「其他」
@@ -90,62 +81,75 @@
     while (b) { const t = a % b; a = b; b = t; }
     return a;
   }
+  /* 生成器与项目对象均不变，资产基础行和派生分布按项目只读缓存；筛选仍实时执行 */
+  const PJ_ASSET_CACHE = new WeakMap();
+  function pjAssetMemo(p, key, build) {
+    let cache = PJ_ASSET_CACHE.get(p);
+    if (!cache) { cache = {}; PJ_ASSET_CACHE.set(p, cache); }
+    if (!Object.prototype.hasOwnProperty.call(cache, key)) cache[key] = build();
+    return cache[key];
+  }
   function pjAssetLedgerRows(p) {
-    return pjScopeRows(D.genAssetRows(30), p).map(function (r, i) {
-      const o = i % 7 === 4 ? Object.assign({}, r, { sourceType: '其他' }) : Object.assign({}, r);
-      /* 资产原值 = 资产数量 × 原值单价（9.213）：
-         先按 原值 ÷ 数量 算出原值单价（元），取整到 100 ÷ gcd(数量, 100) 元的步长
-         （保证 数量 × 单价 恰为 100 元的整数倍 → 原值（万元）正好 2 位小数），
-         再由「数量 × 原值单价」反算资产原值，使列表三列数值严格对齐、可直接验算 */
-      const cnt = o.assetCount || 0;
-      if (cnt) {
-        const step = 100 / pjGcd(cnt, 100);
-        o.origUnitPrice = Math.round((o.assetAmt || 0) * 10000 / cnt / step) * step;
-        o.assetAmt = D.round(cnt * o.origUnitPrice / 10000, 2);
-      } else {
-        o.origUnitPrice = 0;
-      }
-      return o;
+    return pjAssetMemo(p, 'ledger', function () {
+      return pjScopeRows(D.genAssetRows(30), p).map(function (r, i) {
+        const o = i % 7 === 4 ? Object.assign({}, r, { sourceType: '其他' }) : Object.assign({}, r);
+        /* 资产原值 = 资产数量 × 原值单价（9.213）：
+           先按 原值 ÷ 数量 算出原值单价（元），取整到 100 ÷ gcd(数量, 100) 元的步长
+           （保证 数量 × 单价 恰为 100 元的整数倍 → 原值（万元）正好 2 位小数），
+           再由「数量 × 原值单价」反算资产原值，使列表三列数值严格对齐、可直接验算 */
+        const cnt = o.assetCount || 0;
+        if (cnt) {
+          const step = 100 / pjGcd(cnt, 100);
+          o.origUnitPrice = Math.round((o.assetAmt || 0) * 10000 / cnt / step) * step;
+          o.assetAmt = D.round(cnt * o.origUnitPrice / 10000, 2);
+        } else {
+          o.origUnitPrice = 0;
+        }
+        return o;
+      });
     });
   }
   /* 资产分类金额分布（资产台账金额分布图 / 资产类别周转率图共用同一口径）：类别取数据字典
      《项目资产分类》11 类（项目资产类别.png，顺序一致），按台账明细的资产分类 assetCat 汇总资产总额（万元） */
   function pjAssetClassDist(p) {
-    const m = {};
-    pjAssetLedgerRows(p).forEach(function (r) {
-      m[r.assetCat] = D.round((m[r.assetCat] || 0) + (r.assetAmt || 0), 1);
-    });
-    return D.ASSET_CATEGORIES.map(function (c) {
-      return { name: c.name, value: m[c.name] || 0 };
+    return pjAssetMemo(p, 'classDist', function () {
+      const m = {};
+      pjAssetLedgerRows(p).forEach(function (r) {
+        m[r.assetCat] = D.round((m[r.assetCat] || 0) + (r.assetAmt || 0), 1);
+      });
+      return D.ASSET_CATEGORIES.map(function (c) {
+        return { name: c.name, value: m[c.name] || 0 };
+      });
     });
   }
   /* 资产来源分布（饼图）：值集 采购 / 调拨 / 其他，金额 = 资产总额（万元） */
   function pjAssetSourceDist(p) {
-    const m = { '采购': 0, '调拨': 0, '其他': 0 };
-    pjAssetLedgerRows(p).forEach(function (r) {
-      const k = m[r.sourceType] != null ? r.sourceType : '其他';
-      m[k] = D.round(m[k] + (r.assetAmt || 0), 1);
+    return pjAssetMemo(p, 'sourceDist', function () {
+      const m = { '采购': 0, '调拨': 0, '其他': 0 };
+      pjAssetLedgerRows(p).forEach(function (r) {
+        const k = m[r.sourceType] != null ? r.sourceType : '其他';
+        m[k] = D.round(m[k] + (r.assetAmt || 0), 1);
+      });
+      return [
+        { name: '采购', value: m['采购'], color: '#4285F4' },
+        { name: '调拨', value: m['调拨'], color: '#34A853' },
+        { name: '其他', value: m['其他'], color: '#FB923C' }
+      ];
     });
-    return [
-      { name: '采购', value: m['采购'], color: '#4285F4' },
-      { name: '调拨', value: m['调拨'], color: '#34A853' },
-      { name: '其他', value: m['其他'], color: '#FB923C' }
-    ];
   }
   /* 资产来源分布图例（与资源页签「分供商经营类型」同一套 ck-pielegend）：只列 色块 + 名称，
      金额与占比直接标注在饼图扇区的引线标签上（9.209） */
   function pjAssetSourceLegend(rows) {
-    return '<div class="ck-pielegend pj-srcpie__legend">' + rows.map(function (r) {
-      return '<span class="ck-pielegend__item"><i style="background:' + r.color + '"></i>' +
-        '<span class="ck-pielegend__name">' + esc(r.name) + '</span></span>';
-    }).join('') + '</div>';
+    return D.ckUI.pieLegend(rows, { cls: 'pj-srcpie__legend', values: false });
   }
   /* 资产调拨行（9.215）：调出项目 / 调入项目 一方必为本项目，另一方为其他项目；
      附加「调拨方向」筛选值 pjDir：调入项目 = 本项目 → 只看调入；调出项目 = 本项目 → 只看调出 */
   function pjAssetTransferRows(p) {
-    return pjScopeRows(D.genAssetTransferRows(), p).map(function (r) {
-      r.pjDir = r.inProject === p.name ? '只看调入' : (r.outProject === p.name ? '只看调出' : '');
-      return r;
+    return pjAssetMemo(p, 'transferRows', function () {
+      return pjScopeRows(D.genAssetTransferRows(), p).map(function (r) {
+        r.pjDir = r.inProject === p.name ? '只看调入' : (r.outProject === p.name ? '只看调出' : '');
+        return r;
+      });
     });
   }
   const PJ_TARGET_COLORS = ['#4285F4', '#34A853', '#1F4E79', '#FB923C', '#EA4335', '#9B51E0'];
@@ -153,23 +157,25 @@
      · 调出对象 = 调出项目为本项目的调拨行，按「调入项目」（不含本项目）汇总调拨金额（万元）；
      · 调入对象 = 调入项目为本项目的调拨行，按「调出项目」（不含本项目）汇总调拨金额（万元） */
   function pjAssetTransferTargets(p) {
-    const out = {}, inn = {};
-    pjAssetTransferRows(p).forEach(function (r) {
-      const amt = D.round((r.amtNoTax || 0) / 1e4, 1);
-      if (r.outProject === p.name && r.inProject !== p.name) {
-        out[r.inProject] = D.round((out[r.inProject] || 0) + amt, 1);
-      } else if (r.inProject === p.name && r.outProject !== p.name) {
-        inn[r.outProject] = D.round((inn[r.outProject] || 0) + amt, 1);
-      }
+    return pjAssetMemo(p, 'transferTargets', function () {
+      const out = {}, inn = {};
+      pjAssetTransferRows(p).forEach(function (r) {
+        const amt = D.round((r.amtNoTax || 0) / 1e4, 1);
+        if (r.outProject === p.name && r.inProject !== p.name) {
+          out[r.inProject] = D.round((out[r.inProject] || 0) + amt, 1);
+        } else if (r.inProject === p.name && r.outProject !== p.name) {
+          inn[r.outProject] = D.round((inn[r.outProject] || 0) + amt, 1);
+        }
+      });
+      const pack = function (m) {
+        return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
+          .sort(function (a, b) { return b.value - a.value; })
+          .map(function (x, i) {
+            return { name: x.name, value: x.value, color: PJ_TARGET_COLORS[i % PJ_TARGET_COLORS.length] };
+          });
+      };
+      return { out: pack(out), in: pack(inn) };
     });
-    const pack = function (m) {
-      return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; })
-        .sort(function (a, b) { return b.value - a.value; })
-        .map(function (x, i) {
-          return { name: x.name, value: x.value, color: PJ_TARGET_COLORS[i % PJ_TARGET_COLORS.length] };
-        });
-    };
-    return { out: pack(out), in: pack(inn) };
   }
   /* 对方项目名过长：图上标签与图例统一截断为「前 6 字 + …」（悬停 title / tooltip 看全名） */
   function pjFlowShort(name) {
@@ -179,10 +185,9 @@
   /* 资产周转流向图例：与资产来源分布同一套 ck-pielegend（单行居中，只列 色块 + 名称，
      金额与占比直接标在环状图画上；长项目名截断显示，title 保留全名） */
   function pjAssetFlowLegend(rows) {
-    return '<div class="ck-pielegend pj-srcpie__legend">' + rows.map(function (r) {
-      return '<span class="ck-pielegend__item"><i style="background:' + r.color + '"></i>' +
-        '<span class="ck-pielegend__name" title="' + esc(r.name) + '">' + esc(pjFlowShort(r.name)) + '</span></span>';
-    }).join('') + '</div>';
+    return D.ckUI.pieLegend(rows, {
+      cls: 'pj-srcpie__legend', values: false, title: true, nameOf: pjFlowShort
+    });
   }
   /* 资产周转流向卡（资产周转情况 · 左 1/3）：调出对象 / 调入对象 两个方向用胶囊页签切换（PS.assetFlow） */
   function assetFlowCard(p) {
@@ -220,8 +225,8 @@
         '<div class="dsc-card__extra">按资产来源 · 采购 / 调拨 / 其他</div></div>' +
         '<div class="dsc-card__body pj-srcpie"><div class="dsc-chart" id="pjAssetSrcPie" style="height:230px"></div>' +
         pjAssetSourceLegend(pjAssetSourceDist(p)) + '</div></div>' +
-        assetChartCard('pjAssetLedgerDist', '资产台账金额分布',
-          '按资产分类（项目资产分类 11 类）· 资产总额（万元）与占比', '资产总额（万元）', true) +
+        S.pjChartCard('pjAssetLedgerDist', '资产台账金额分布',
+          '按资产分类（项目资产分类 11 类）· 资产总额（万元）与占比', '资产总额（万元）', 320, false) +
         '</div>' +
         /* 查询条件与台账字段对齐（9.212）：更多条件里的 保管单位 → 保管人；是否验收 / 是否盘点 /
            是否调拨 / 是否处置 → 验收信息 / 盘点信息 / 调拨信息 / 处置信息（按单据号文本包含查询）；
@@ -231,21 +236,22 @@
           [['保管人', D.DICT.people.extended], ['使用人'],
             ['验收信息'], ['盘点信息'], ['调拨信息'], ['处置信息']],
           undefined, 'pj-asset') +
-        '<div class="dsc-card"><div class="dsc-card__header">' +
-        '<div class="dsc-card__title">资产台账</div>' +
-        '<div class="dsc-card__extra">在用 / 闲置 / 报废 / 维保 四状态可穿透' +
-        D.colGear('data-pj-cols="pj-asset"', '设置列：资产台账全数据（Axure 列表字段选择-资源+资产）') + '</div></div>' +
-        D.table({
-          cols: cols, rows: view.rows.map(function (r, i) { return Object.assign({ idx: view.start + i + 1 }, r); }),
-          maxHeight: 460, foot: pjPager('pj-asset', view)
-        }) + (rows.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>') +
-        '</div>') +
+        S.pjSimpleListCard({
+          title: '资产台账', last: true, empty: !rows.length,
+          extra: '在用 / 闲置 / 报废 / 维保 四状态可穿透',
+          gear: 'data-pj-cols="pj-asset"',
+          gearTip: '设置列：资产台账全数据（Axure 列表字段选择-资源+资产）',
+          table: {
+            cols: cols, rows: view.rows.map(function (r, i) { return Object.assign({ idx: view.start + i + 1 }, r); }),
+            maxHeight: 460, foot: pjPager('pj-asset', view)
+          }
+        })) +
       section('资产周转情况',
         '<div class="dsc-split dsc-split--1-2 u-mb-lg">' +
         assetFlowCard(p) +
-        assetChartCard('pjAssetTurnDist', '资产类别周转率',
+        S.pjChartCard('pjAssetTurnDist', '资产类别周转率',
           '按资产类别（11 类）· 周转率口径见 PRD Q-08（待确认）',
-          '占用原值（万元）', true) +
+          '占用原值（万元）', 320, false) +
         '</div>' +
         pjListBlock({ title: '资产调拨台账', key: 'pj-atrans', rows: atRows, last: true,
           tip: '调拨总额 / 原值总额 双口径',

@@ -6,8 +6,8 @@
   const CS = D.cockpitState;
   const UI = D.ckUI;
   const late = UI.late;
-  const section = UI.section, subHead = UI.subHead;
-  const field = late('field'), dateRange = late('dateRange'), actions = late('actions');
+  const section = UI.section, subHead = UI.subHead, medal = UI.medal;
+  const field = late('field'), actions = late('actions');
   const advActions = late('advActions'), advOpen = late('advOpen');
   const pageHead = late('pageHead'), scopePartialNote = late('scopePartialNote'), commonAfter = late('commonAfter');
   const MONTHS = UI.MONTHS;
@@ -48,7 +48,6 @@
   const COST_DOWN = D.REPORT_BUREAU.cdSum;
   const CENTRAL = D.REPORT_BUREAU.central;
   const SAVE_AMT = D.round(ANNUAL_AMT * COST_DOWN / 100, 2);
-
   /* 本年 / 本月 / 上年度时间范围：报表深链接与卡片上年度跳转共用 */
   const THIS_MONTH = [D.today.slice(0, 7) + '-01', D.today];
   const LAST_MONTH = ['2025-09-01', '2025-09-30'];
@@ -197,11 +196,6 @@
     '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
 
   function materialSection() {
-    const cats = MAT_SMALLS.slice(0, 20);
-    const rnd = D.seedRand(20261008);
-    const amt = cats.map(function (c, i) { return D.round(i === 0 ? 16.19 : 2 + rnd() * 14, 2); });
-    const qty = cats.map(function () { return D.round(200 + rnd() * 1400, 2); });
-    const price = cats.map(function () { return D.round(180 + rnd() * 3200, 2); });
     return section('采购物资',
       '<div class="ck-matblock">' +
       subHead('物资进场数据') +
@@ -251,6 +245,9 @@
     { name: '混凝土', icon: 1, amt: '105.68', qty: '3,356.38', qtyUnit: '万立方米', price: '314.87', priceUnit: '元/立方米', pct: 15.42 },
     { name: '电力电缆', icon: 3, amt: '24.26', qty: '7,099.41', qtyUnit: '万米', price: '34.17', priceUnit: '元/米', pct: 3.54 }
   ];
+  /* 原大屏「主材采购」复用同一组三类主材数量与金额 */
+  D.mainMaterialCards = MAT_CARDS;
+
   const MAT_CUSTOM_DATA = {
     '水泥': { amt: '10.25', qty: '324.47', qtyUnit: '万吨', price: '315.89', priceUnit: '元/吨', pct: 1.50 },
     '普通钢筋': { amt: '172.84', qty: '487.37', qtyUnit: '万吨', price: '3,546.43', priceUnit: '元/吨', pct: 25.22 },
@@ -262,6 +259,15 @@
     '木模板': { amt: '6.34', qty: '21.10', qtyUnit: '万张', price: '300.00', priceUnit: '元/张', pct: 1.42 },
     '焊接钢管': { amt: '3.26', qty: '1.28', qtyUnit: '万吨', price: '2,546.88', priceUnit: '元/吨', pct: 0.73 }
   };
+  /* 备用大屏主材采购：一次完整展示一种材料（名称 / 数量 / 金额），
+     在原有钢筋、混凝土、电力电缆基础上追加钢结构、水泥，数值复用物资小类口径 */
+  D.mainMaterialAltCards = [
+    { name: '钢筋', qty: MAT_CUSTOM_DATA['普通钢筋'].qty, qtyUnit: MAT_CUSTOM_DATA['普通钢筋'].qtyUnit, amt: MAT_CUSTOM_DATA['普通钢筋'].amt },
+    { name: '混凝土', qty: MAT_CUSTOM_DATA['普通混凝土'].qty, qtyUnit: MAT_CUSTOM_DATA['普通混凝土'].qtyUnit, amt: MAT_CUSTOM_DATA['普通混凝土'].amt },
+    { name: '电力电缆', qty: MAT_CUSTOM_DATA['电力电缆'].qty, qtyUnit: MAT_CUSTOM_DATA['电力电缆'].qtyUnit, amt: MAT_CUSTOM_DATA['电力电缆'].amt },
+    { name: '钢结构', qty: MAT_CUSTOM_DATA['钢结构制作件'].qty, qtyUnit: MAT_CUSTOM_DATA['钢结构制作件'].qtyUnit, amt: MAT_CUSTOM_DATA['钢结构制作件'].amt },
+    { name: '水泥', qty: MAT_CUSTOM_DATA['水泥'].qty, qtyUnit: MAT_CUSTOM_DATA['水泥'].qtyUnit, amt: MAT_CUSTOM_DATA['水泥'].amt }
+  ];
   function matCardRows(c) {
     return '<div class="ck-matcard__row"><span>采购总金额</span><b>' + esc(c.amt) + '</b><i>亿元</i></div>' +
       '<div class="ck-matcard__row"><span>采购总数量</span><b>' + esc(c.qty) + '</b><i>' + esc(c.qtyUnit) + '</i></div>' +
@@ -535,14 +541,6 @@
   }
 
   /* ---------- 采购榜单 ---------- */
-  function medal(i) {
-    if (i > 2) return '<span class="ck-medal__no">' + (i + 1) + '</span>';
-    const c = ['#F5C518', '#B9C2CC', '#D08B4F'][i];
-    return '<span class="ck-medal" style="color:' + c + '"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">' +
-      '<path d="M5 1.5h6v3.2a3 3 0 0 1-6 0z"/><path d="M5 2.2H3.2v1.4a2 2 0 0 0 1.6 1.9M11 2.2h1.8v1.4a2 2 0 0 1-1.6 1.9"/>' +
-      '<path d="M7.2 7.4h1.6v2H7.2z"/><path d="M5 14.5h6v-1.6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/></svg></span>';
-  }
-
   const BOARD = [
     { key: 'project', name: '项目履约情况', col: '项目名称' },
     { key: 'supplier', name: '供应商履约情况', col: '供应商名称' },

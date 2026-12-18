@@ -512,8 +512,6 @@
       }
 
       /* 异常数穿透弹窗（AC30） */
-      const op = t.closest('.dsc-rowop') || t;
-      const row = t.closest('tr[data-row]');
       const link = t.closest('.dsc-table__link');
       if (link && link.hasAttribute('data-cf-drill')) { openAbnormal(null, tab); return; }
       if (link) {

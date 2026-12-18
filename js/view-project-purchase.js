@@ -265,8 +265,6 @@
       stat('集中采购率', rate, '%') +
       '  </div>' +
       '</div></div>' +
-      '<div class="cockpit-rank3">' +
-      '</div>' +
       '<div class="dsc-split dsc-split--2 u-mb-lg">' +
       '  <div class="dsc-card"><div class="dsc-card__header">' +
       '    <div class="dsc-card__title">物料大分类履约集采情况</div></div>' +

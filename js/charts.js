@@ -116,7 +116,7 @@ window.APP = window.APP || {};
       s += '<line x1="' + o.x1 + '" y1="' + o.y(t).toFixed(1) + '" x2="' + o.x2 + '" y2="' + o.y(t).toFixed(1) +
         '" stroke="' + (o.gridColor || '#EEEEEE') + '"/>';
       s += '<text x="' + o.labelX + '" y="' + (o.y(t) + 4).toFixed(1) +
-        '" text-anchor="end" font-size="11" fill="' + (o.labelColor || '#999') + '">' +
+        '" text-anchor="end" font-size="' + (o.size || 11) + '" fill="' + (o.labelColor || '#999') + '">' +
         esc(fmt(t, o.digits)) + esc(o.unit || '') + '</text>';
     });
     return s;
@@ -220,10 +220,12 @@ window.APP = window.APP || {};
     draw();
     if (el.__ro) el.__ro.disconnect();
     if (typeof ResizeObserver === 'undefined') return;
-    let w0 = el.clientWidth;
+    let w0 = el.clientWidth, h0 = el.clientHeight;
     el.__ro = new ResizeObserver(function () {
-      if (Math.abs(el.clientWidth - w0) < 8) return;
+      /* 宽或高变化都要重绘：地图等依赖容器高度的图表在窗口缩放后才能即时适配 */
+      if (Math.abs(el.clientWidth - w0) < 8 && Math.abs(el.clientHeight - h0) < 8) return;
       w0 = el.clientWidth;
+      h0 = el.clientHeight;
       clearTimeout(el.__rt);
       el.__rt = setTimeout(draw, 120);
     });
@@ -325,7 +327,7 @@ window.APP = window.APP || {};
       const exL = stack ? stackExt() : seriesExtent(barsL), exR = seriesExtent(lines.concat(barsR));
       /* yMax：压缩左轴，把柱子往下压；y2Max：收紧右轴，把折线往上飘，
          两者共同保证折线在柱顶上方留出距离 */
-      const tL = axisTicks.call(null, 0, opt.yMax != null ? opt.yMax : Math.max(0, exL[1]), 5);
+      const tL = axisTicks.call(null, 0, opt.yMax != null ? opt.yMax : Math.max(0, exL[1]), opt.yTicks || 5);
       const tR = (lines.length || barsR.length)
         ? axisTicks.call(null, 0, opt.y2Max != null ? opt.y2Max : Math.max(0, exR[1]), 5) : null;
       const lmin = tL[0], lmax = tL[tL.length - 1];
@@ -344,8 +346,14 @@ window.APP = window.APP || {};
       let s = svgOpen(w, h);
       s = drawYGrid(s, {
         ticks: tL, y: YL, x1: pad.l, x2: w - pad.r, labelX: pad.l - 8,
-        digits: opt.yDigits == null ? 0 : opt.yDigits, unit: opt.yUnit, gridColor: '#EEEEEE'
+        digits: opt.yDigits == null ? 0 : opt.yDigits, unit: opt.yUnit,
+        size: opt.ySize, gridColor: opt.gridColor || '#EEEEEE'
       });
+      /* 纵轴竖线（淡灰色）：柱图需要明确显示纵轴时开启 */
+      if (opt.yAxisLine) {
+        s += '<line x1="' + pad.l + '" y1="' + pad.t + '" x2="' + pad.l + '" y2="' + (pad.t + ih).toFixed(1) +
+          '" stroke="' + (opt.yAxisColor || 'rgba(188, 202, 216, 0.45)') + '" stroke-width="1"/>';
+      }
       if (tR) {
         tR.forEach(function (t) {
           s += '<text x="' + (w - pad.r + 8) + '" y="' + (YR(t) + 4).toFixed(1) + '" font-size="11" fill="' +
@@ -391,7 +399,7 @@ window.APP = window.APP || {};
             s += '<text x="' + (x + bwid / 2).toFixed(1) + '" y="' +
               (inside ? y + (opt.barLabelInsideOffset || 15)
                 : y - (opt.barLabelGap == null ? 5 : opt.barLabelGap)).toFixed(1) +
-              '" text-anchor="middle" font-size="' + (inside ? (opt.barLabelSize || 10) : 11) + '" fill="' +
+              '" text-anchor="middle" font-size="' + (inside ? (opt.barLabelSize || 10) : (opt.barLabelOutsideSize || 11)) + '" fill="' +
               (inside ? (opt.barLabelInsideColor || '#FFFFFF') : (opt.labelColor || '#7FE7FF')) + '">' +
               esc(fmt(v, opt.yDigits == null ? 0 : opt.yDigits)) + esc(unitTxt) + '</text>';
           }
@@ -407,11 +415,15 @@ window.APP = window.APP || {};
         }
         if (rotate) {
           /* 类目名长（如「土木公司总部」）时斜置，避免横向压成一串；rotateX 为正 → 逆时针倾斜 */
-          s += '<text x="' + cx.toFixed(1) + '" y="' + (pad.t + ih + 12).toFixed(1) + '" text-anchor="end" font-size="11" fill="' +
+          s += '<text x="' + cx.toFixed(1) + '" y="' + (pad.t + ih + 12).toFixed(1) + '" text-anchor="end" font-size="' +
+            (opt.xSize || 11) + '" fill="' +
             (opt.xColor || '#666') + '" transform="rotate(-' + rotate + ' ' + cx.toFixed(1) + ' ' +
             (pad.t + ih + 12).toFixed(1) + ')">' + esc(String(c).slice(0, 14)) + '</text>';
         } else {
-          s += '<text x="' + cx.toFixed(1) + '" y="' + (hasSub ? h - 25 : h - 12) + '" text-anchor="middle" font-size="11" fill="' +
+          /* xStagger：水平分类名过多时上下错开两行，仍保持水平朝向且不互相挤压 */
+          const lxY = hasSub ? h - 25 : (opt.xStagger ? h - ((i % 2) ? 23 : 11) : h - 12);
+          s += '<text x="' + cx.toFixed(1) + '" y="' + lxY + '" text-anchor="middle" font-size="' +
+            (opt.xSize || 11) + '" fill="' +
             (opt.xColor || '#666') + '">' + esc(String(c).slice(0, 7)) + '</text>';
           if (hasSub && opt.categorySubLabels[i] != null) {
             s += '<text x="' + cx.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="10" fill="#999">' +
@@ -446,49 +458,6 @@ window.APP = window.APP || {};
         el.style.cursor = '';
         el.onclick = null;
       }
-    });
-  };
-
-  /* ============================================================
-     横向条形
-     ============================================================ */
-  D.hbarChart = function (el, rows, opt) {
-    opt = opt || {};
-    autoRedraw(el, function () {
-      const w = Math.max(300, el.clientWidth || 500);
-      const rowH = opt.rowH || 28;
-      const h = Math.max(rowH, rows.length * rowH + 10);
-      /* 左侧名称是右对齐画在 padL-8 处的，名字比 padL 宽就会画到画布外（x 变负） */
-      const nmOf = function (r) {
-        const nm = String(r.name);
-        return nm.length > (opt.nameMax || 11) ? nm.slice(0, opt.nameMax || 11) + '…' : nm;
-      };
-      const maxNameW = rows.reduce(function (a, r) { return Math.max(a, textW(nmOf(r), 12)); }, 0);
-      const padL = Math.max(opt.padL || 130, maxNameW + 12);
-      /* padR 要真正容下右侧数值标签：标签从 padL+iw+8 起画，
-         固定 padR（如 58）小于标签宽度时文字会画到 viewBox 之外（svg{overflow:visible} 会画到整页） */
-      const maxValW = rows.reduce(function (a, r) {
-        return Math.max(a, textW(fmt(r.value, opt.digits) + (opt.unit || ''), 12));
-      }, 0);
-      const padR = Math.max(opt.padR || 70, 16 + maxValW);
-      const iw = w - padL - padR;
-      const max = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
-      let s = svgOpen(w, h);
-      rows.forEach(function (r, i) {
-        const y = 6 + i * rowH;
-        const bw = Math.max(2, r.value / max * iw);
-        const color = opt.colorOf ? opt.colorOf(r) : PALETTE[i % PALETTE.length];
-        const nm = String(r.name);
-        s += '<text x="' + (padL - 8) + '" y="' + (y + rowH / 2 + 4) + '" text-anchor="end" font-size="12" fill="#666">' +
-          esc(nmOf(r)) + '</text>';
-        s += '<rect x="' + padL + '" y="' + (y + 4) + '" width="' + iw + '" height="' + (rowH - 12) + '" rx="3" fill="#F5F5F5"/>';
-        s += '<rect x="' + padL + '" y="' + (y + 4) + '" width="' + bw.toFixed(1) + '" height="' + (rowH - 12) + '" rx="3" fill="' + color +
-          '" opacity="0.86"' + tip('<b>' + esc(nm) + '</b><br/>' + (opt.valueLabel || '数值') + '：' + fmt(r.value, opt.digits) + (opt.unit || '')) + '/>';
-        s += '<text x="' + (padL + iw + 8) + '" y="' + (y + rowH / 2 + 4) + '" font-size="12" fill="#333" font-weight="700">' +
-          esc(fmt(r.value, opt.digits)) + esc(opt.unit || '') + '</text>';
-      });
-      s += '</svg>';
-      render(el, s);
     });
   };
 
@@ -594,6 +563,38 @@ window.APP = window.APP || {};
   /* ============================================================
      简化地图热力（省份网格近似示意）
      ============================================================ */
+  /* 省名碰撞布局：焦点与采购额较高省份优先，密集区域自动错位，仍无法容纳时省略低优先级标签 */
+  function provinceLabelLayout(CM, map, opt, tx, ty, k, w, h) {
+    const focus = opt.focus || '';
+    const fontSize = opt.labelSize || 9;
+    const list = CM.provinces.filter(function (p) { return !!p.short; }).slice().sort(function (a, b) {
+      if (a.short === focus) return -1;
+      if (b.short === focus) return 1;
+      return (map[b.short] || 0) - (map[a.short] || 0);
+    });
+    const placed = [], out = [];
+    list.forEach(function (p) {
+      if (focus && p.short !== focus && opt.focusLabelsOnly) return;
+      const fs = p.short === focus ? fontSize + 1 : fontSize;
+      const tw = textW(p.short, fs) + 5, th = fs + 4;
+      const offsets = [[0, 0], [0, -10], [0, 10], [-8, -6], [8, 6], [-10, 0], [10, 0], [0, -16], [0, 16]];
+      let chosen = null;
+      for (let i = 0; i < offsets.length; i++) {
+        const x = tx + p.cx * k + offsets[i][0], y = ty + p.cy * k + offsets[i][1];
+        const box = [x - tw / 2, y - th / 2, x + tw / 2, y + th / 2];
+        if (box[0] < 1 || box[2] > w - 1 || box[1] < 1 || box[3] > h - 1) continue;
+        const hit = placed.some(function (b) {
+          return !(box[2] + 2 < b[0] || box[0] - 2 > b[2] || box[3] + 2 < b[1] || box[1] - 2 > b[3]);
+        });
+        if (!hit) { chosen = { x: x, y: y, box: box }; break; }
+      }
+      if (!chosen) return;
+      placed.push(chosen.box);
+      out.push({ short: p.short, x: chosen.x, y: chosen.y, fs: fs, focus: p.short === focus });
+    });
+    return out;
+  }
+
   D.mapChart = function (el, rows, opt) {
     opt = opt || {};
     const CM = D.chinaMap;
@@ -602,10 +603,12 @@ window.APP = window.APP || {};
     const VW = +VB[2], VH = +VB[3];
 
     autoRedraw(el, function () {
-      const w = Math.max(320, el.clientWidth || 520);
-      const h = opt.height || Math.round(w * VH / VW);
-      /* 地图原始坐标（VW×VH）等比缩放到容器内，居中 */
-      const k = Math.min(w / VW, h / VH) * (opt.zoom || 1);
+      /* 始终按容器当前宽高重算，不使用首次绘制时传入的固定高度 */
+      const w = Math.max(240, Math.round(el.clientWidth || 520));
+      const h = Math.max(160, Math.round(el.clientHeight || opt.height || (w * VH / VW)));
+      /* 地图原始坐标（VW×VH）等比缩放到容器内（仅留很小内边距），居中 */
+      const inset = opt.inset == null ? 4 : opt.inset;
+      const k = Math.min(Math.max(1, w - inset * 2) / VW, Math.max(1, h - inset * 2) / VH) * (opt.zoom || 1);
       const tx = (w - VW * k) / 2, ty = (h - VH * k) / 2;
       const map = {};
       (rows || []).forEach(function (r) {
@@ -632,30 +635,63 @@ window.APP = window.APP || {};
       });
       s += '</g>';
 
-      /* 省面（focus 指定时，其余省份压暗） */
+      /* 省面：heat 模式下颜色深浅与采购额线性挂钩（金额越高蓝色越深越饱和）；
+         焦点省份只叠加描边与光晕，不覆盖金额色阶 */
       const focus = opt.focus || '';
+      const heat = !!opt.heat;
       CM.provinces.forEach(function (p) {
         const v = map[p.short];
+        const isFocus = !!focus && p.short === focus;
         let fill = 'url(#scrMapFill)';
-        if (v) {
-          const t = max === min ? 1 : (v - min) / (max - min);
-          fill = 'rgba(46,140,220,' + (0.45 + t * 0.5).toFixed(2) + ')';
+        let opacity = 0.95;
+        let stroke = '#3E85B8';
+        let sw = (1 / k).toFixed(2);
+        if (heat) {
+          if (v) {
+            const t = max === min ? 1 : (v - min) / (max - min);
+            /* 低值偏灰蓝 → 高值深蓝，色深与金额同向 */
+            const r = Math.round(22 + t * 22), g = Math.round(50 + t * 74), b = Math.round(88 + t * 147);
+            fill = 'rgb(' + r + ',' + g + ',' + b + ')';
+          } else {
+            fill = 'rgb(19,46,81)';
+          }
+          opacity = isFocus ? 1 : 0.94;
+          stroke = isFocus ? '#DDF8FF' : '#3C78AE';
+          sw = isFocus ? Math.max(1.2, 1.5 / k) : (1 / k).toFixed(2);
+        } else {
+          if (v) {
+            const t = max === min ? 1 : (v - min) / (max - min);
+            fill = 'rgba(24,64,120,' + (0.36 + t * 0.30).toFixed(2) + ')';
+          }
+          if (isFocus) fill = 'rgba(46,160,240,0.95)';
+          stroke = focus ? (isFocus ? '#BFEBFF' : '#3C6E9C') : '#3E85B8';
+          opacity = focus && !isFocus ? 0.7 : 0.95;
         }
-        if (focus && p.short === focus) fill = 'rgba(46,160,240,0.95)';
-        s += '<path d="' + p.d + '" fill="' + fill + '" stroke="' +
-          (focus ? (p.short === focus ? '#BFEBFF' : '#3C6E9C') : '#7FD4FF') + '" stroke-width="' +
-          (1 / k).toFixed(2) + '" stroke-linejoin="round" opacity="' + (focus && p.short !== focus ? 0.7 : 0.95) + '"' +
-          tip('<b>' + esc(p.name) + '</b><br/>项目数：' + (v || 0) + ' 个') + '/>';
+        s += '<path d="' + p.d + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' +
+          sw + '" stroke-linejoin="round" opacity="' + opacity + '"' +
+          tip('<b>' + esc(p.name) + '</b><br/>' + esc(opt.valueLabel || '项目数') + '：' +
+            fmt(v || 0, opt.digits == null ? 0 : opt.digits) + esc(opt.unit || '个')) + '/>';
       });
       s += '</g>';
 
-      /* 省名（画在缩放组外，字号固定为屏幕像素） */
+      /* 焦点省份的微弱光晕：位置随轮跳移动，不使用无业务含义的椭圆旋转元素 */
+      if (focus && opt.focusGlow) {
+        const f = CM.provinces.filter(function (p) { return p.short === focus; })[0];
+        if (f) {
+          const fx = tx + f.cx * k, fy = ty + f.cy * k;
+          s += '<circle cx="' + fx.toFixed(1) + '" cy="' + fy.toFixed(1) + '" r="13" fill="rgba(76,201,255,0.10)" stroke="rgba(126,224,255,0.34)" stroke-width="1"/>';
+          s += '<circle cx="' + fx.toFixed(1) + '" cy="' + fy.toFixed(1) + '" r="4" fill="rgba(177,241,255,0.62)"/>';
+        }
+      }
+
+      /* 省名（画在缩放组外，焦点与高采购额省份优先，碰撞时自动错位 / 省略） */
       if (opt.labels !== false) {
-        CM.provinces.forEach(function (p) {
-          if (focus && p.short !== focus && opt.focusLabelsOnly) return;
-          s += '<text x="' + (tx + p.cx * k).toFixed(1) + '" y="' + (ty + p.cy * k).toFixed(1) +
-            '" text-anchor="middle" font-size="10" fill="rgba(190,220,245,0.85)" pointer-events="none">' +
-            esc(p.short) + '</text>';
+        provinceLabelLayout(CM, map, opt, tx, ty, k, w, h).forEach(function (L) {
+          s += '<text x="' + L.x.toFixed(1) + '" y="' + L.y.toFixed(1) +
+            '" text-anchor="middle" font-size="' + L.fs + '" fill="' +
+            (L.focus ? '#E4FAFF' : 'rgba(148,181,207,0.82)') + '"' +
+            (L.focus ? ' font-weight="700" paint-order="stroke" stroke="#06213D" stroke-width="3"' : '') +
+            ' pointer-events="none">' + esc(L.short) + '</text>';
         });
       }
 

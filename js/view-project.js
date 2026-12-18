@@ -16,8 +16,6 @@
     transferKind: 'out',             // 物资调拨默认展示调出
     usageKind: 'pick',               // 物资使用情况默认展示领料
     assetFlow: 'out',                // 资产周转流向：调出对象 / 调入对象（页签切换）
-    matBig: '', matMid: '', matSmall: '',
-    settleView: 'chart',
     contractPage: 1                  // 合同明细分析当前页
   };
   D.projectState = PS;
@@ -40,13 +38,6 @@
     };
   };
 
-  /* 物资需用计划 */
-  function sel(label, options, ph) {
-    return '<select class="dsc-field" data-pj-field="' + esc(label) + '"><option value="">' +
-      esc(ph || '请选择') + '</option>' + (options || []).map(function (o) {
-        return '<option value="' + esc(o) + '">' + esc(o) + '</option>';
-      }).join('') + '</select>';
-  }
   function dateInputs(label) {
     return '<input class="dsc-field" type="date" data-pj-field="' + esc(label) + '" value="' +
       esc(D.defaultRange[0]) + '"/><span class="dsc-daterange__sep">~</span>' +
@@ -86,6 +77,29 @@
       (extra ? '<span class="dsc-subhead__extra">' + extra + '</span>' : '') + '</div>';
   }
 
+  /* 项目页通用图卡：只统一 HTML 外壳，各图表的数据与坐标配置仍由页签自己维护 */
+  function pjChartCard(id, title, extra, series, height, withMargin) {
+    return '<div class="dsc-card' + (withMargin === false ? '' : ' u-mb-lg') + '"><div class="dsc-card__header">' +
+      '<div class="dsc-card__title">' + esc(title) + '</div>' +
+      '<div class="dsc-card__extra">' + esc(extra) + '</div></div>' +
+      '<div class="dsc-card__body"><div class="dsc-chart" id="' + esc(id) + '" style="height:' +
+      (height || 230) + 'px"></div>' +
+      '<div class="ck-legend">' +
+      '<span><i style="background:#2468F2"></i>' + esc(series) + '</span>' +
+      '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>';
+  }
+
+  /* 简单表卡：卡片头 + 设置列 + 表体 + 空结果说明；调用方仍自行负责筛选、分页与表格配置 */
+  function pjSimpleListCard(o) {
+    return '<div class="dsc-card' + (o.last ? '' : ' u-mb-lg') + '">' +
+      '<div class="dsc-card__header"><div class="dsc-card__title">' + esc(o.title) + '</div>' +
+      '<div class="dsc-card__extra">' + (o.extra || '') +
+      D.colGear(o.gear, o.gearTip) + '</div></div>' +
+      (o.body != null ? o.body : D.table(o.table)) +
+      (o.empty ? '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>' : '') +
+      '</div>';
+  }
+
   function stat(label, value, unit, digits) {
     return '<div class="dsc-stat"><div class="dsc-stat__label">' + esc(label) + '</div>' +
       '<div class="dsc-stat__value">' + (digits === 0 ? D.fmtInt(value) : D.fmtNum(value, digits == null ? 2 : digits)) +
@@ -114,15 +128,25 @@
     { name: '设备结算', share: 3.12, color: '#FB923C' },
     { name: '专业服务结算', share: 1.32, color: '#EA4335' }
   ];
+  /* 项目对象在 data.js 初始化后保持不变；视图只读这些确定性结果，可按项目缓存 */
+  const PJ_VIEW_CACHE = new WeakMap();
+  function pjViewMemo(p, key, build) {
+    let cache = PJ_VIEW_CACHE.get(p);
+    if (!cache) { cache = {}; PJ_VIEW_CACHE.set(p, cache); }
+    if (!Object.prototype.hasOwnProperty.call(cache, key)) cache[key] = build();
+    return cache[key];
+  }
   function pjBuyMix(p) {
-    const total = D.round(p.purchase, 2);
-    let used = 0;
-    return PJ_BUY_MIX.map(function (m, i) {
-      const v = i === PJ_BUY_MIX.length - 1
-        ? D.round(total - used, 2)
-        : D.round(total * m.share / 100, 2);
-      used = D.round(used + v, 2);
-      return { name: m.name, value: v, pct: m.share, color: m.color };
+    return pjViewMemo(p, 'buyMix', function () {
+      const total = D.round(p.purchase, 2);
+      let used = 0;
+      return PJ_BUY_MIX.map(function (m, i) {
+        const v = i === PJ_BUY_MIX.length - 1
+          ? D.round(total - used, 2)
+          : D.round(total * m.share / 100, 2);
+        used = D.round(used + v, 2);
+        return { name: m.name, value: v, pct: m.share, color: m.color };
+      });
     });
   }
   function projectInfo(p) {
@@ -159,25 +183,27 @@
     'stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5V8M6.2 12.5V3.5M9.8 12.5V9.5M13.5 12.5V5.5"/></svg>';
 
   function projMetrics(p) {
-    const i = Math.max(0, D.projects.indexOf(p));
-    const rnd = D.seedRand(4200 + i * 17);
-    const r = function (a, b) { return D.round(a + rnd() * (b - a), 2); };
-    /* desc/src 供口径气泡使用（AC9）；未明确的口径标注"待确认"，不臆造。
-       总采购金额已上移到页头「采购金额构成」面板，指标带剩 6 项 */
-    return [
-      { name: '集中采购率', value: r(0, 12), unit: '%', company: r(60, 88), global: r(55, 80),
-        desc: '项目集中采购金额 ÷ 项目采购总金额 × 100%', src: '物资系统' },
-      { name: '履约支付率', value: r(0, 4), unit: '%', company: r(58, 80), global: r(50, 70),
-        desc: '按合同实际支付金额 ÷ 按合同应支付金额 × 100%', src: '物资系统 + 财务' },
-      { name: '厂家直采率', value: r(55, 92), unit: '%', company: r(62, 86), global: r(48, 68),
-        desc: '厂家直采金额 ÷ 采购总金额 × 100%', src: '物资系统' },
-      { name: '资产周转率', value: r(0, 6), unit: '%', company: r(48, 68), global: r(44, 62),
-        desc: '项目周转材料周转次数折算，口径待确认（Q-08）', src: '物管系统资产模块' },
-      { name: '物资设备采购效益率', value: D.round(-520 + rnd() * 80, 2), unit: '%', company: r(9, 16), global: r(11, 19),
-        desc: '物资设备采购效益额 ÷ 物资设备采购金额 × 100%（效益额口径待确认 Q-07）', src: '物资系统' },
-      { name: '采购成本降低率', value: r(0, 5), unit: '%', company: r(5, 11), global: r(14, 24),
-        desc: '采购成本降低额 ÷ 不含税标准成本金额 × 100%', src: '招采系统 + 物资系统' }
-    ];
+    return pjViewMemo(p, 'metrics', function () {
+      const i = Math.max(0, D.projects.indexOf(p));
+      const rnd = D.seedRand(4200 + i * 17);
+      const r = function (a, b) { return D.round(a + rnd() * (b - a), 2); };
+      /* desc/src 供口径气泡使用（AC9）；未明确的口径标注"待确认"，不臆造。
+         总采购金额已上移到页头「采购金额构成」面板，指标带剩 6 项 */
+      return [
+        { name: '集中采购率', value: r(0, 12), unit: '%', company: r(60, 88), global: r(55, 80),
+          desc: '项目集中采购金额 ÷ 项目采购总金额 × 100%', src: '物资系统' },
+        { name: '履约支付率', value: r(0, 4), unit: '%', company: r(58, 80), global: r(50, 70),
+          desc: '按合同实际支付金额 ÷ 按合同应支付金额 × 100%', src: '物资系统 + 财务' },
+        { name: '厂家直采率', value: r(55, 92), unit: '%', company: r(62, 86), global: r(48, 68),
+          desc: '厂家直采金额 ÷ 采购总金额 × 100%', src: '物资系统' },
+        { name: '资产周转率', value: r(0, 6), unit: '%', company: r(48, 68), global: r(44, 62),
+          desc: '项目周转材料周转次数折算，口径待确认（Q-08）', src: '物管系统资产模块' },
+        { name: '物资设备采购效益率', value: D.round(-520 + rnd() * 80, 2), unit: '%', company: r(9, 16), global: r(11, 19),
+          desc: '物资设备采购效益额 ÷ 物资设备采购金额 × 100%（效益额口径待确认 Q-07）', src: '物资系统' },
+        { name: '采购成本降低率', value: r(0, 5), unit: '%', company: r(5, 11), global: r(14, 24),
+          desc: '采购成本降低额 ÷ 不含税标准成本金额 × 100%', src: '招采系统 + 物资系统' }
+      ];
+    });
   }
 
   function metricStrip(p) {
@@ -453,7 +479,6 @@
 
   /* 列表区块通用构件：查询条件（Axure 同一套「展开/收起」）→ 卡片头（标题 + 条数 + 设置列齿轮）→ 表格
      pjListBlock：只要区块本体（供一个 section 下挂多个列表）；pjList：区块 + 外层 section */
-  function pjList(o) { return section(o.section || o.title, pjListBlock(o)); }
   function pjListBlock(o) {
     PJ_ROWS[o.key] = o.rows;
     const rows = pjFilterRows(o.key, o.rows);
@@ -465,18 +490,13 @@
       rows: tableRows,
       maxHeight: o.height || 360,
       foot: pjPager(o.key, view)
-    }, o.tableOpt || {})) + (rows.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>');
-    const body = o.rank
-      ? '<div class="pj-listsplit"><div class="pj-listsplit__main">' + tableBody + '</div>' +
-        '<div class="pj-listsplit__rank">' +
-        pjRankCard(o.rank.title, o.rank.rows, o.rank.unit, o.rank.digits) + '</div></div>'
-      : tableBody;
-    return pjFilter(o.fields, o.more, undefined, o.key) +
-      '<div class="dsc-card' + (o.last ? '' : ' u-mb-lg') + '">' +
-      '<div class="dsc-card__header"><div class="dsc-card__title">' + esc(o.title) + '</div>' +
-      '<div class="dsc-card__extra">' + (o.tabs || '') + (o.tip ? esc(o.tip) : '') +
-      D.colGear('data-pj-cols="' + o.key + '"', '设置列：' + o.title + '（Axure 列表字段选择）') +
-      '</div></div>' + body + '</div>';
+    }, o.tableOpt || {}));
+    return pjFilter(o.fields, o.more, undefined, o.key) + pjSimpleListCard({
+      title: o.title, last: o.last, body: tableBody, empty: !rows.length,
+      extra: (o.tabs || '') + (o.tip ? esc(o.tip) : ''),
+      gear: 'data-pj-cols="' + o.key + '"',
+      gearTip: '设置列：' + o.title + '（Axure 列表字段选择）'
+    });
   }
 
   /* 物料小类计划口径（Axure 示例）：供采购页签「物料小类采购详情」合并金额使用 */
@@ -495,15 +515,6 @@
     });
     return Object.keys(m).map(function (k) { return m[k]; })
       .sort(function (a, b) { return b.value - a.value; }).slice(0, n || 10);
-  }
-  /* TOP 排名卡（物资 / 分供商页签共用） */
-  function pjRankCard(title, rows, unit, digits) {
-    return '<div class="pj-rank"><div class="pj-rank__title">' + esc(title) + '</div>' +
-      rows.map(function (r, i) {
-        return '<div class="pj-rank__row"><span class="pj-rank__no">' + (i + 1) + '</span>' +
-          '<span class="pj-rank__name" title="' + esc(r.name) + '">' + esc(r.name) + '</span>' +
-          '<b>' + D.fmtNum(r.value, digits == null ? 0 : digits) + '<i>' + esc(unit) + '</i></b></div>';
-      }).join('') + '</div>';
   }
   const PJ_DOC_KINDS = {
     recon: { title: '领用对账单', hint: '由领料单发起的对账记录，对账后方可进入结算流程。',
@@ -552,9 +563,6 @@
     assetTransfer: { title: '资产调拨单', hint: '资产调拨同时结转原值、已摊折旧与净值。',
       rows: function (c) { return [['资产调拨单号', c], ['资产状态', '在用'], ['调出公司', '中国建筑第八工程局有限公司'],
         ['调入公司', '第四建设有限公司'], ['调拨总额（不含税）', '—'], ['调拨状态', '已完成']]; } },
-    assetDispose: { title: '资产处置单', hint: '达到处置条件的资产（闲置 / 报废）方可发起处置审批。',
-      rows: function (c) { return [['资产处置单号', c], ['达处置条件', '已达到'], ['处置数量', '—'],
-        ['原值（万元）', '—'], ['净值（万元）', '—'], ['处置状态', '已处置']]; } },
     settle: { title: '结算单', hint: '结算单按结算周期汇总验收数量与金额，生效后进入付款流程。',
       rows: function (c) { return [['结算单号', c], ['结算单状态', '已生效'], ['结算月份', '2026-12'],
         ['结算周期', '2026-11-16~2026-12-15'], ['结算类型', '物资'], ['含税金额', '—'], ['结算人', '孙倩 （800236）']]; } },
@@ -590,11 +598,12 @@
   D.projectShared = {
     PS: PS,
     P_COL: P_COL, P_NUM: P_NUM, P_DOC: P_DOC,
-    section: section, subHead: subHead, stat: stat,
-    sel: sel, dateInputs: dateInputs, GRAIN_CARET: GRAIN_CARET, projMetrics: projMetrics,
+    section: section, subHead: subHead, stat: stat, pjChartCard: pjChartCard,
+    pjSimpleListCard: pjSimpleListCard,
+    dateInputs: dateInputs, GRAIN_CARET: GRAIN_CARET, projMetrics: projMetrics,
     pjFilter: pjFilter, pjListBlock: pjListBlock, pjPager: pjPager,
     pjScopeRows: pjScopeRows, pjFilterRows: pjFilterRows, pjPageRows: pjPageRows,
-    pjAggTop: pjAggTop, pjRankCard: pjRankCard,
+    pjAggTop: pjAggTop,
     PJ_FILTERS: PJ_FILTERS, PJ_HINTS: PJ_HINTS, PJ_ROWS: PJ_ROWS,
     PJ_PLAN_MIX: PJ_PLAN_MIX
   };
@@ -605,8 +614,6 @@
   D.pages.project = function (q) {
     const p = curProject(q);
     PJ_SCOPE_PROJECT = p;
-    PS.project = p.name;
-    PS.__q = q || {};
     const body = PS.tab === 'material' ? D.projectTabs.material(p)
       : PS.tab === 'supplier' ? D.projectTabs.supplier(p)
         : PS.tab === 'asset' ? D.projectTabs.asset(p) : D.projectTabs.purchase(p);
@@ -692,6 +699,7 @@
       { sel: '[data-pj-reset]', fn: function () { D.toast('已重置查询条件'); D.render(); } }
     ]);
 
+    if (PS.tab === 'purchase') {
     ['pjPlanStatus', 'pjPlanMat'].forEach(function (id, idx) {
       const el = root.querySelector('#' + id);
       if (!el) return;
@@ -742,6 +750,7 @@
         rotateX: 28, padB: 86, padL: 62, padR: 54, padT: 46
       });
     });
+    }
 
     /* 物资计划 / 验收：数量柱 + 占比折线，样式与采购页签履约集采图一致
        （蓝柱在内层，折线走右轴并压在柱顶上方） */
@@ -774,6 +783,7 @@
         rotateX: 28, padB: 86, padL: 62, padR: 54, padT: 46
       });
     };
+    if (PS.tab === 'material') {
     /* 计划图展示项目全部物料小类；各小类计量单位不同，柱值逐个带单位 */
     const planAll = D.projectShared.pjPlanDist();
     const planTotal = planAll.reduce(function (a, r) { return a + r.value; }, 0) || 1;
@@ -813,10 +823,12 @@
     const settleAll = D.projectShared.pjUsageDist('settle');
     pjShareChart(root.querySelector('#pjSettleDist'), settleAll.slice(0, 8), '结算金额', '万元',
       { total: pjUsageTotal(settleAll) });
+    }
     /* 资产页签：资产台账全数据（左 1/3 资产来源分布环状图 + 右 2/3 资产类别金额柱线图）、
        资产周转情况（左 1/3 资产周转流向环状图 + 右 2/3 资产类别周转率柱线图）。
        两张 11 类柱线图占比悬殊，画布加高到 320；资产类别图再把左轴上限抬到最大值的 5 倍并取整，
        让占比折线始终落在柱顶数值之上不压字 */
+    if (PS.tab === 'asset') {
     pjShareChart(root.querySelector('#pjAssetLedgerDist'), D.projectShared.pjAssetLedgerDist(p), '资产总额', '万元',
       { height: 320 });
     /* 资产来源分布 / 资产周转流向：同一套环状图样式（hole 0.55，三行引线标签：名称 / 金额 / 占比；
@@ -836,8 +848,10 @@
     const assetTurnMax = assetTurnRows.reduce(function (m, r) { return Math.max(m, r.value); }, 0);
     pjShareChart(root.querySelector('#pjAssetTurnDist'), assetTurnRows, '占用原值', '万元',
       { height: 320, yMax: Math.ceil(assetTurnMax * 5 / 1000) * 1000, barLabelGap: 2 });
+    }
 
     /* 资源页签：分供商经营类型（环形图 + 图例）+ 分供商分类（数量柱 + 项目占比折线），数据仅当前项目 */
+    if (PS.tab === 'supplier') {
     const supTypeEl = root.querySelector('#pjSupType');
     if (supTypeEl) {
       D.pieChart(supTypeEl, PS.supTypes || [], { height: 210, labels: false, digits: 0, unit: '家', cx: 0.5 });
@@ -862,6 +876,7 @@
         lineLabelDigits: 1, lineLabelSize: 9, lineLabelColor: '#C0504D', lineLabelOffset: -12, lineLabelUnit: '%',
         rotateX: 25, padB: 82, padL: 54, padR: 50
       });
+    }
     }
 
     /* 各列表分页：独立页码 / 每页条数 */
@@ -970,7 +985,7 @@
         return;
       }
       if (t.closest('[data-pj-query]')) { D.toast('查询完成（' + D.defaultRange[0] + ' 至 ' + D.defaultRange[1] + '）'); return; }
-      if (t.closest('[data-pj-reset]')) { PS.planKind = 'day'; PS.matBig = PS.matMid = PS.matSmall = ''; D.toast('已重置查询条件'); D.render(); return; }
+      if (t.closest('[data-pj-reset]')) { PS.planKind = 'day'; D.toast('已重置查询条件'); D.render(); return; }
       if (t.closest('[data-pj-export]')) { D.toast('导出任务已提交'); return; }
       const cfg = t.closest('[data-pj-columns]');
       if (cfg) {

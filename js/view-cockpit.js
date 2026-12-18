@@ -11,14 +11,8 @@
   /* 基础片段由 view-cockpit-shared.js 提供 */
   const CK = D.ckUI;
   const CARET = CK.CARET;
-  const section = CK.section;
-  const subHead = CK.subHead;
-  const metricCard = CK.metricCard;
-  const metricCards = CK.metricCards;
-  const detailListHead = CK.detailListHead;
   const filterFoot = CK.filterFoot;
   const setFilterMore = CK.setFilterMore;
-  const MONTHS = CK.MONTHS;
 
   /* ============================================================
      视图状态（状态对象由 view-cockpit-shared.js 提前提供）
@@ -34,8 +28,6 @@
   /* ============================================================
      通用片段
      ============================================================ */
-  /* section / subHead / metricCard / metricCards / detailListHead
-     由 view-cockpit-shared.js 提供（见文件顶部 aliases） */
 
   /* 筛选字段候选值：按字段名给出可选项，供真下拉使用 */
   function optList(label) {
@@ -144,10 +136,6 @@
       '<option value="">请选择</option>' + list.map(function (o) {
         return '<option value="' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o) + '</option>';
       }).join('') + '</select></div>';
-  }
-  function dateRange(v) {
-    return '<div class="ck-filter__item"><span class="ck-filter__label">结算日期-范围</span>' +
-      '<span class="ck-field ck-field--date">' + esc(v[0]) + ' ~ ' + esc(v[1]) + '</span></div>';
   }
   D.ckField = field;   // 供项目驾驶舱等页面复用同一套筛选字段
   /* filterFoot / setFilterMore 由 view-cockpit-shared.js 提供 */
@@ -459,7 +447,6 @@
     pageHead: pageHead,
     scopePartialNote: scopePartialNote,
     field: field,
-    dateRange: dateRange,
     actions: actions,
     advOpen: advOpen,
     advActions: advActions,

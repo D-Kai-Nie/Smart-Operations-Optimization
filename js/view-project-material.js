@@ -472,15 +472,7 @@
         return '<div class="dsc-tabs__item' + (usageKind === t[0] ? ' dsc-tabs__item--active' : '') +
           '" data-ukind="' + t[0] + '">' + t[1] + '</div>';
       }).join('') + '</div>';
-    const usageChartCard = function (id, title, extra, series) {
-      return '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
-        '<div class="dsc-card__title">' + esc(title) + '</div>' +
-        '<div class="dsc-card__extra">' + esc(extra) + '</div></div>' +
-        '<div class="dsc-card__body"><div class="dsc-chart" id="' + id + '" style="height:230px"></div>' +
-        '<div class="ck-legend">' +
-        '<span><i style="background:#2468F2"></i>' + esc(series) + '</span>' +
-        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>';
-    };
+    const usageChartCard = S.pjChartCard;
     const usageBlocks = {
       pick: usageChartCard('pjPickSmall', '物料领用金额分布', '按领用单位 · 金额（万元）', '领用金额（万元）') +
         pjListBlock({ title: '物资领料列表', key: 'pj-pick', rows: pickRows, last: true,
@@ -518,50 +510,32 @@
     /* 区块名与 Axure《项目驾驶舱 › 物资页签》的区块标题（fs=20）逐字对齐：
        物资计划情况 → 物资验收情况 → 物资使用情况 → 项目结算情况 */
     return section('物资计划情况',
-      '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
-      '<div class="dsc-card__title">物料小类计划占比情况</div>' +
-      '<div class="dsc-card__extra">按物料小类 · 计划数量与占比</div></div>' +
-      '<div class="dsc-card__body"><div class="dsc-chart" id="pjPlanMix" style="height:230px"></div>' +
-      '<div class="ck-legend">' +
-      '<span><i style="background:#2468F2"></i>计划数量</span>' +
-      '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
+      S.pjChartCard('pjPlanMix', '物料小类计划占比情况', '按物料小类 · 计划数量与占比', '计划数量') +
       pjFilter(planFields[0], planFields[1], undefined, planKey) +
-      '<div class="dsc-card u-mb-lg">' +
-      '<div class="dsc-card__header"><div class="dsc-card__title">需用计划列表</div>' +
-      '<div class="dsc-card__extra"><span class="dsc-tabs dsc-tabs--pill" style="margin:0" data-plankind>' +
-      [['month', '月度计划'], ['day', '日常计划']].map(function (k) {
-        return '<div class="dsc-tabs__item' + (PS.planKind === k[0] ? ' dsc-tabs__item--active' : '') +
-          '" data-pk="' + k[0] + '">' + k[1] + '</div>';
-      }).join('') + '</span>' +
-      D.colGear('data-pj-cols="' + planKey + '"',
-        '设置列：' + (isMonth ? '月度' : '日常') + '需用计划列表（字段选择）') + '</div></div>' +
-      D.table({
-        cols: planCols,
-        rows: planView.rows.map(function (r, i) { return Object.assign({ idx: planView.start + i + 1 }, r); }),
-        maxHeight: 420, foot: pjPager(planKey, planView)
-      }) + (plans.length ? '' : '<div class="dsc-table__footnote">没有符合筛选条件的记录，请调整条件后重新查询</div>') +
-      '</div>') +
+      S.pjSimpleListCard({
+        title: '需用计划列表', empty: !plans.length,
+        extra: '<span class="dsc-tabs dsc-tabs--pill" style="margin:0" data-plankind>' +
+          [['month', '月度计划'], ['day', '日常计划']].map(function (k) {
+            return '<div class="dsc-tabs__item' + (PS.planKind === k[0] ? ' dsc-tabs__item--active' : '') +
+              '" data-pk="' + k[0] + '">' + k[1] + '</div>';
+          }).join('') + '</span>',
+        gear: 'data-pj-cols="' + planKey + '"',
+        gearTip: '设置列：' + (isMonth ? '月度' : '日常') + '需用计划列表（字段选择）',
+        table: {
+          cols: planCols,
+          rows: planView.rows.map(function (r, i) { return Object.assign({ idx: planView.start + i + 1 }, r); }),
+          maxHeight: 420, foot: pjPager(planKey, planView)
+        }
+      })) +
       section('物资验收情况',
-        '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
-        '<div class="dsc-card__title">物资验收单分布</div>' +
-        '<div class="dsc-card__extra">按物料小类 · 验收单数量与占比</div></div>' +
-        '<div class="dsc-card__body"><div class="dsc-chart" id="pjAcceptDist" style="height:230px"></div>' +
-        '<div class="ck-legend">' +
-        '<span><i style="background:#2468F2"></i>验收单数量（笔）</span>' +
-        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
+        S.pjChartCard('pjAcceptDist', '物资验收单分布', '按物料小类 · 验收单数量与占比', '验收单数量（笔）') +
         pjListBlock({ title: '物资验收列表', key: 'pj-accept', rows: pjScopeRows(D.genAcceptRows(), p), last: true,
           tip: '收验货 → 收料单据链路',
           fields: [['验收日期'], ['分供商名称'], ['物料分类'], ['使用部位']],
           more: [['验收单号'], ['结算类型'], ['业务类型'], ['责任人']] })) +
       section('物资使用情况', usageTabs + usageBlocks[usageKind]) +
       section('项目结算情况',
-        '<div class="dsc-card u-mb-lg"><div class="dsc-card__header">' +
-        '<div class="dsc-card__title">项目结算金额分布</div>' +
-        '<div class="dsc-card__extra">按物料小类 · 金额（万元）</div></div>' +
-        '<div class="dsc-card__body"><div class="dsc-chart" id="pjSettleDist" style="height:230px"></div>' +
-        '<div class="ck-legend">' +
-        '<span><i style="background:#2468F2"></i>结算金额（万元）</span>' +
-        '<span><i class="ck-legend__line ck-legend__line--red"></i>占比（%）</span></div></div></div>' +
+        S.pjChartCard('pjSettleDist', '项目结算金额分布', '按物料小类 · 金额（万元）', '结算金额（万元）') +
         pjListBlock({ title: '项目结算明细列表', key: 'pj-settle', rows: settleRows, last: true,
           fields: [['结算日期'], ['单据号'], ['供应商'], ['物料分类']],
           more: [['合同'], ['合同签订日期'], ['是否办理总结算']],

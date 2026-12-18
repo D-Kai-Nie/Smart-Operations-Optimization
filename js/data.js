@@ -195,10 +195,13 @@ window.APP = window.APP || {};
     '中建八局华中建设有限公司': '西南建设',
     '中建八局新型建造工程公司': '北京公司'
   };
+  const REPORT_SHORT_BY_FULL = {};
+  Object.keys(REPORT_UNITS).forEach(function (short) {
+    REPORT_SHORT_BY_FULL[REPORT_UNITS[short][0]] = short;
+  });
   D.reportShortOf = function (full) {
     if (REPORT_UNITS[full]) return full;                    // 传进来就是短名
-    const hit = Object.keys(REPORT_UNITS).filter(function (k) { return REPORT_UNITS[k][0] === full; })[0];
-    return hit || D.reportAlias[full] || full;
+    return REPORT_SHORT_BY_FULL[full] || D.reportAlias[full] || full;
   };
 
   /* ============================================================
@@ -710,6 +713,17 @@ window.APP = window.APP || {};
     return Object.keys(m).map(function (k) { return { name: k, value: m[k] }; });
   };
 
+  /* 省份采购额：用于大屏焦点轮跳与颜色饱和度，取现有项目采购金额（亿元） */
+  D.provincePurchaseDist = function () {
+    const m = {};
+    D.projects.forEach(function (p) {
+      const prov = D.CITY_PROVINCE[p.city] || String(p.city || '').replace(/市$/, '');
+      /* p.purchase 单位为万元，这里统一换算为亿元，与全站金额口径一致 */
+      if (prov) m[prov] = (m[prov] || 0) + (p.purchase || 0) / 10000;
+    });
+    return Object.keys(m).map(function (k) { return { name: k, value: D.round(m[k], 2) }; });
+  };
+
   /* ============================================================
      明细行生成
      ============================================================ */
@@ -1169,7 +1183,6 @@ window.APP = window.APP || {};
         pickUnit: ['一分公司', '二分公司', '安装分公司', '装饰分公司'][i % 4],
         level1: ['局本级库', '一公司本级库', '二公司本级库'][i % 3],
         owner: D.DICT.people.pickOwners[i % 4],
-        brand: ['宝武', '沙钢', '海螺', '鞍钢'][i % 4],
         bizType: ['采购入库', '调拨入库', '退料入库'][i % 3],
         otherAttr: ['甲供', '甲控', '乙供'][i % 3],
         acceptQty: +(qty * 0.99).toFixed(2), isRecon: i % 2 === 0 ? '已对账' : '未对账',
@@ -1374,35 +1387,6 @@ window.APP = window.APP || {};
         transferDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
         applyDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
         status: pick(rnd, ['待调出', '调拨中', '已完成'])
-      };
-    });
-  };
-
-  /* --- 资产处置（Axure《项目驾驶舱 › 资产页签 › 资产处置》列表字段选择-资源+资产 state2） --- */
-  D.genAssetDisposeRows = function (n) {
-    return genRows(n || 12, function (i, rnd) {
-      const p = pick(rnd, D.projects);
-      const cnt = pick(rnd, [6, 12, 24, 48, 96]);
-      const years = between(rnd, 1.5, 12.6, 1);
-      const orig = between(rnd, 12, 480, 1);
-      return {
-        disposeCode: 'CZ-' + (202600000 + i * 47),
-        assetCode: 'ZC' + (202600000 + i * 37),
-        batchCode: 'PC-' + (20240807 + i * 3) + '-' + String(204475 + i * 7).padStart(9, '0'),
-        brand: pick(rnd, ['三一', '中联', '徐工', '柳工', '—']),
-        otherAttr: pick(rnd, ['甲供', '甲控', '乙供']),
-        assetStatus: pick(rnd, D.DICT.assetStatuses),
-        attr: pick(rnd, D.DICT.assetTransferAttrs),
-        category: pick(rnd, D.DICT.assetTransferCategories),
-        desc: pick(rnd, ['彩钢板房', '塔式起重机', '施工升降机', '活动板房', '全站仪', '挖掘机']),
-        countType: pick(rnd, ['数量', '面积', '重量']),
-        actualQty: cnt, disposeQty: Math.max(1, Math.round(cnt * between(rnd, 0.3, 1))), turnedTimes: Math.floor(between(rnd, 0, 9, 0)),
-        condition: pick(rnd, ['已达到', '未达到']),
-        origAmt: orig, usedYears: years, residual: round(orig * between(rnd, 0.02, 0.2)),
-        netAmt: round(orig * Math.max(0, 1 - years / 15) * between(rnd, 0.85, 1.0)),
-        keeper: p.org + '物资部', keeperUser: pick(rnd, D.DICT.people.core),
-        disposeDate: '2026-0' + (1 + Math.floor(rnd() * 9)) + '-' + String(1 + Math.floor(rnd() * 27)).padStart(2, '0'),
-        status: pick(rnd, ['待审批', '已审批', '已处置'])
       };
     });
   };

@@ -35,6 +35,7 @@
   ];
   /* 指标卡 key 在初始化时绑定一次，供渲染与口径气泡共用（不要每次 render 改写静态数组） */
   SB_IND.forEach(function (k, ki) { k.key = 'k' + ki; });
+  D.supplierBoardIndicators = SB_IND;
 
   /* 分供商在库情况：27 个二级单位 / 经营区域 / 经营类型 / 分供商分类，四组合计均 = 61,854 家 */
   const SB_STOCK_TOTAL = 61854;
@@ -186,11 +187,9 @@
     return '<div class="dsc-chart" id="' + id + '" style="height:' + (h || 240) + 'px"></div>';
   }
   function sbStockTypeLegend() {
-    return '<div class="ck-pielegend ck-pielegend--grid">' + SB_STOCK.types.map(function (t, i) {
-      return '<span class="ck-pielegend__item"><i style="background:' + SB_STOCK.typeColors[i] + '"></i>' +
-        '<span class="ck-pielegend__name">' + esc(t) + '</span>' +
-        '<b>' + D.fmtInt(SB_STOCK.typeCounts[i]) + '（' + SB_STOCK.typeShares[i].toFixed(2) + '%）</b></span>';
-    }).join('') + '</div>';
+    return UI.pieLegend(SB_STOCK.types.map(function (name, i) {
+      return { name: name, value: SB_STOCK.typeCounts[i], color: SB_STOCK.typeColors[i] };
+    }), { total: SB_STOCK_TOTAL });
   }
   function sbKpiCards() {
     return '<div class="ck-metrics ck-metrics--8">' + SB_IND.map(function (k) {

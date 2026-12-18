@@ -6,8 +6,8 @@
 
 .dsc-content--screen {
   padding: 0 !important;
-  margin-top: 13px;
-  margin-bottom: 38px;
+  margin-top: 10px;
+  margin-bottom: 0;
   background: var(--scr-bg-1, #010A13);
   border-radius: 5px;
   overflow: hidden;
@@ -35,17 +35,18 @@
   --scr-box: linear-gradient(180deg, rgba(10, 62, 104, 0.55) 0%, rgba(4, 26, 48, 0.6) 100%);
 
   position: relative; width: 100%;
-  height: calc(100vh - var(--content-top) - 9px - 16px);
+  height: calc(100vh - var(--content-top) - 10px);
   min-height: 620px; overflow: hidden;
   /* 六边形网格 + 星点 + 中央辉光 + 底色 */
   background-color: var(--scr-bg-1);
   background-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='90' viewBox='0 0 52 90'><g fill='none' stroke='%230A3D63' stroke-width='1'><path d='M26 0 L52 15 L52 45 L26 60 L0 45 L0 15 Z'/><path d='M0 45 L26 60 L26 90 L0 105 L-26 90 L-26 60 Z'/><path d='M52 45 L78 60 L78 90 L52 105 L26 90 L26 60 Z'/></g></svg>"),
-    radial-gradient(circle at 18% 22%, rgba(120, 200, 255, 0.5) 0 1px, transparent 2px),
-    radial-gradient(circle at 72% 34%, rgba(120, 200, 255, 0.4) 0 1px, transparent 2px),
-    radial-gradient(circle at 44% 76%, rgba(120, 200, 255, 0.35) 0 1px, transparent 2px),
-    radial-gradient(760px 600px at 62% 55%, rgba(3, 61, 107, 1) 0%, rgba(2, 30, 52, 0.55) 45%, rgba(1, 10, 19, 0) 80%);
-  background-size: 52px 90px, 260px 220px, 320px 260px, 280px 240px, auto;
+    radial-gradient(circle, rgba(155, 220, 255, 0.8) 0 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(91, 186, 255, 0.65) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 52% 42%, rgba(110, 205, 255, 0.85) 0 1.5px, transparent 3px),
+    radial-gradient(700px 520px at 54% 46%, rgba(4, 79, 140, 0.72) 0%, rgba(2, 39, 72, 0.38) 48%, rgba(1, 10, 19, 0) 82%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='90' viewBox='0 0 52 90'><g fill='none' stroke='%230A3D63' stroke-opacity='0.36' stroke-width='1'><path d='M26 0 L52 15 L52 45 L26 60 L0 45 L0 15 Z'/><path d='M0 45 L26 60 L26 90 L0 105 L-26 90 L-26 60 Z'/><path d='M52 45 L78 60 L78 90 L52 105 L26 90 L26 60 Z'/></g></svg>");
+  background-size: 137px 119px, 223px 181px, 317px 263px, auto, 52px 90px;
+  background-position: 17px 23px, 41px 37px, center, center, 0 0;
   color: var(--scr-text);
   display: flex; flex-direction: column;
 }
@@ -76,6 +77,16 @@
   clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
   box-shadow: 0 0 28px rgba(0, 170, 255, 0.35);
 }
+/* 标题两侧的斜线翼展，保持与参考图一致的中心聚焦 */
+.screen-page__banner::before,
+.screen-page__banner::after {
+  content: ''; position: absolute; top: 50%; width: 108px; height: 12px;
+  background: repeating-linear-gradient(135deg,
+    transparent 0 6px, rgba(72, 179, 235, 0.72) 6px 9px, transparent 9px 14px);
+  opacity: 0.75;
+}
+.screen-page__banner::before { right: calc(100% + 18px); }
+.screen-page__banner::after { left: calc(100% + 18px); }
 .screen-page__title-main {
   font-size: 26px; font-weight: 700; letter-spacing: 6px; color: #FFFFFF;
   text-shadow: 0 0 18px rgba(0, 229, 255, 0.75);
@@ -91,24 +102,70 @@
   position: relative; z-index: 1; flex: 1 1 auto; min-height: 0;
   display: grid;
   grid-template-columns: 342px minmax(0, 1fr) 404px;
-  grid-template-rows: minmax(0, 1.02fr) minmax(0, 0.86fr);
+  grid-template-rows: minmax(0, 2.1fr) minmax(0, 1fr);
   gap: 16px 22px;
   padding: 6px 26px 10px;
 }
 .screen-page__rank-panel { grid-column: 1; grid-row: 1; }
-.screen-page__overview-panel { grid-column: 2; grid-row: 1; }
-/* 中栏：KPI 行固定高、地图吃剩余高度（面板体必须是 flex 列，.scr-mapbox 的 flex 才生效） */
-.screen-page__overview-panel .screen-panel__body { display: flex; flex-direction: column; overflow: hidden; }
-.screen-page__overview-panel .scr-kvrow { flex: 0 0 auto; }
+.screen-page__overview-panel { grid-column: 2; grid-row: 1; position: relative; }
+/* 中栏：参考图没有独立的「采购规模」标题卡，保留标题 DOM 与时段控件，
+   将控件悬浮在右上，指标与地图占据整个首行 */
+.screen-page__overview-panel .screen-panel__head {
+  position: absolute; right: 0; bottom: 4px; z-index: 3; margin: 0;
+}
+.screen-page__overview-panel .screen-panel__head::after,
+.screen-page__overview-panel .screen-panel__title { display: none; }
+.screen-page__overview-panel .screen-panel__body { display: flex; flex-direction: column; overflow: hidden; padding-top: 0; }
+.screen-page__overview-panel .scr-kvrow { flex: 0 0 auto; padding: 0 28px; }
+.screen-page__overview-panel .scr-kv {
+  padding: 5px 8px 3px; text-align: center;
+  background: transparent; border: 0; border-radius: 0;
+}
+.screen-page__overview-panel .scr-kv::before,
+.screen-page__overview-panel .scr-kv::after { display: none; }
+.screen-page__overview-panel .scr-kv__label { font-size: 11px; }
+.screen-page__overview-panel .scr-kv__value { margin-top: 3px; font-size: 22px; }
 /* 右栏：面板按内容高度排布、不够高时整列滚动。
    面板若被压缩（flex 默认 0 1 auto + min-height:0）会低于内容高度，
    而 .screen-panel__body 不裁切，卡片就会溢出压住下一个面板的标题带 */
 .screen-page__side {
   grid-column: 3; grid-row: 1 / 3; display: flex; flex-direction: column;
-  gap: 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px;
+  gap: 8px; min-height: 0; overflow: hidden; padding-right: 0;
 }
 .screen-page__side .screen-panel { flex: 0 0 auto; }
-.screen-page__side .screen-panel__head { margin-bottom: 8px; }
+.screen-page__side .screen-panel__head { margin-bottom: 6px; }
+.screen-page__side .screen-panel__body { flex: 0 0 auto; overflow: visible; padding-top: 0; }
+.screen-page__side .screen-page__lead-panel { flex: 1 1 auto; }
+.screen-page__rank-panel .screen-panel__body,
+.screen-page__lead-panel .screen-panel__body {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+  overflow: hidden; padding-top: 0;
+}
+.screen-page__side .screen-page__lead-panel .screen-panel__body {
+  flex: 1 1 0; min-height: 0; overflow: hidden;
+}
+/* ---------- 竖向无缝轮播表（采购榜单 / 平均采购时效） ---------- */
+.scr-marquee { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.scr-marquee__table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.scr-marquee__table--head thead th { position: static; }
+.scr-marquee__viewport { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; }
+.scr-marquee__track { display: block; width: 100%; animation: scrMarquee var(--scr-marquee-dur, 42s) linear infinite; will-change: transform; }
+.scr-marquee--rank { --scr-marquee-dur: 46s; }
+.scr-marquee--lead { --scr-marquee-dur: 40s; }
+@keyframes scrMarquee { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.scr-marquee .scr-col-idx { width: 44px; }
+.scr-marquee--rank .scr-col-amt { width: 96px; }
+.scr-marquee--lead .scr-col-idx { width: 38px; }
+.scr-marquee--lead .scr-col-val { width: 94px; }
+.scr-marquee__table th, .scr-marquee__table td { height: 25px; }
+.scr-marquee--lead .scr-marquee__table th,
+.scr-marquee--lead .scr-marquee__table td { height: 23px; }
+.scr-leadno {
+  display: inline-grid; place-items: center; width: 17px; height: 17px;
+  font-size: 11px; color: #FFF;
+}
+.scr-leadno--top { color: #FF6B6B; font-weight: 700; }
+.scr-leadavg { color: var(--scr-gold); font-weight: 600; }
 .screen-page__supplier-panel { grid-column: 1 / 3; grid-row: 2; }
 
 /* ---------- 面板：标题胶囊徽标 + 右侧延伸线 ---------- */
@@ -124,11 +181,11 @@
 .screen-panel__title {
   order: 0; flex: 0 0 auto;
   display: inline-flex; align-items: center; gap: 9px;
-  height: 30px; padding: 0 20px 0 12px; border-radius: 999px;
+  height: 28px; padding: 0 20px 0 12px; border-radius: 999px;
   border: 1px solid rgba(30, 140, 200, 0.8);
   background: linear-gradient(90deg, rgba(8, 92, 146, 0.9) 0%, rgba(5, 44, 76, 0.35) 100%);
   box-shadow: inset 0 0 14px rgba(0, 180, 255, 0.28);
-  font-size: 18px; font-weight: 700; letter-spacing: 1px; color: var(--scr-title);
+  font-size: 16px; font-weight: 700; letter-spacing: 1px; color: var(--scr-title);
   white-space: nowrap;
 }
 .screen-panel__title::before {
@@ -138,7 +195,7 @@
 }
 .screen-panel__extra {
   order: 2; flex: 0 0 auto; margin-left: 0;
-  font-size: 13px; color: var(--scr-text-2);
+  font-size: 11px; color: var(--scr-text-2);
 }
 .screen-panel__extra b { font-weight: 700; }
 .screen-panel__extra .is-cyan { color: var(--scr-accent-2); }
@@ -176,29 +233,40 @@
 }
 .scr-kv__unit { font-size: 12px; font-weight: 400; margin-left: 4px; color: var(--scr-data); }
 /* 右栏三列较窄，数值降一档避免截断 */
-.screen-page__side .scr-kv { padding: 8px 9px 9px; }
-.screen-page__side .scr-kv__value { font-size: 18px; letter-spacing: -0.2px; }
+.screen-page__side .scr-kv { padding: 7px 9px 7px; }
+.screen-page__side .scr-kv__value { margin-top: 3px; font-size: 18px; letter-spacing: -0.2px; }
 .screen-page__side .scr-kv__unit { font-size: 10px; margin-left: 3px; }   /* 值:单位 与全站一致 ≈2:1 */
-.screen-page__side .scr-kv__label { font-size: 12px; }
+/* 本月概览卡片：单位字号为数值字号的一半 */
+.screen-page .screen-page__side .scr-monthrow .scr-kv__unit { font-size: .5em; margin-left: 3px; line-height: 1; }
+.screen-page__side .scr-kv__label { font-size: 11px; }
 
 /* ---------- 地图 + 光环平台 ---------- */
 /* flex-basis 取 0：地图只吃 KPI 行之外剩余的高度。
    若用 flex:1 1 auto，basis=auto 会取内容高度（内联 svg 的固定 px 高），
    地图就不缩不涨、把面板撑出滚动条 */
-.scr-mapbox { position: relative; margin-top: 8px; flex: 1 1 0; min-height: 0; }
+.scr-mapbox { position: relative; margin-top: 0; flex: 1 1 0; min-height: 0; }
 /* 地图按容器实际高度绘制（height:100% → clientHeight 即视窗高度），并裁切在容器内 */
 .scr-mapbox .scr-chart { height: 100%; overflow: hidden; }
 .scr-mapbox::after {
-  content: ''; position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%);
-  width: 62%; height: 96px; pointer-events: none; border-radius: 50%;
+  content: ''; position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%);
+  width: 64%; height: 112px; pointer-events: none; border-radius: 50%;
+  border: 1px solid rgba(82, 203, 255, 0.12);
   background:
     repeating-radial-gradient(ellipse at center,
-      rgba(0, 200, 255, 0.20) 0 1px, rgba(0, 200, 255, 0) 1px 13px),
-    radial-gradient(ellipse at center, rgba(0, 190, 255, 0.22) 0%, rgba(0, 120, 200, 0.08) 46%, transparent 72%);
-  box-shadow: 0 0 46px rgba(0, 180, 255, 0.28);
+      rgba(83, 210, 255, 0.20) 0 1px, rgba(0, 200, 255, 0) 1px 10px),
+    radial-gradient(ellipse at center, rgba(0, 190, 255, 0.12) 0%, rgba(0, 120, 200, 0.04) 46%, transparent 72%);
+  box-shadow: 0 0 12px rgba(0, 180, 255, 0.12), inset 0 0 12px rgba(0, 180, 255, 0.08);
+  opacity: .28;
+}
+/* 地图下方的纵向光束，与光环平台共同形成参考图的中心视觉 */
+.scr-mapbox::before {
+  content: ''; position: absolute; left: 50%; bottom: 9%; width: 2px; height: 36%;
+  transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(0deg, rgba(74, 213, 255, 0.9), rgba(74, 213, 255, 0));
+  box-shadow: 0 0 18px rgba(0, 213, 255, 0.75);
 }
 .scr-mapbox__badge {
-  position: absolute; left: 6%; bottom: 16%; z-index: 2;
+  position: absolute; left: 9%; bottom: 5%; z-index: 2;
   display: flex; align-items: flex-end; gap: 8px; pointer-events: none;
 }
 .scr-mapbox__badge span {
@@ -208,12 +276,45 @@
   display: block; margin-top: 2px; font-size: 15px; font-weight: 700; color: #FFF;
   font-variant-numeric: tabular-nums;
 }
-.scr-mapbox__bar {
-  width: 14px; height: 52px; border-radius: 2px 2px 0 0;
-  background: linear-gradient(180deg, #FFD98A 0%, var(--scr-gold) 100%);
-  box-shadow: 0 0 12px rgba(245, 154, 35, 0.6);
+.scr-mapbox__barwrap {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-end; gap: 4px; min-width: 46px;
 }
-.scr-mapbox__tip { display: flex; flex-direction: column; }
+.scr-mapbox__bar {
+  display: block; width: 10px; height: 64px; border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #FFD98A 0%, var(--scr-gold) 100%);
+  box-shadow: 0 0 14px rgba(245, 154, 35, 0.65);
+}
+.scr-mapbox__tip {
+  display: flex; flex-direction: column; padding: 5px 8px;
+  border: 1px solid rgba(48, 135, 192, 0.45); background: rgba(2, 28, 50, 0.68);
+}
+.scr-mapbox__barwrap .scr-mapbox__rate,
+#scrMapRate {
+  display: block; position: static; color: #FFFFFF; font-size: 11px; font-weight: 700;
+  font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap;
+  text-shadow: 0 0 6px rgba(0, 0, 0, .7), 0 0 8px rgba(245, 154, 35, .45);
+}
+/* 地图右下角：全国采购额前三省区（无边框 / 无底纹，自然落在底板上，标题居中） */
+.scr-mapbox__top3 {
+  position: absolute; right: 4px; bottom: 8px; z-index: 4; width: 136px; padding: 0;
+  border: 0; background: transparent; box-shadow: none; pointer-events: none;
+}
+.scr-mapbox__top3-head {
+  padding-bottom: 4px; margin-bottom: 4px; border-bottom: 0; text-align: center;
+  color: var(--scr-blue-2); font-size: 11px; font-weight: 700; letter-spacing: .5px;
+}
+.scr-mapbox__top3-row {
+  display: flex; align-items: center; gap: 5px; min-height: 21px;
+  color: #D5E6F4; font-size: 11px;
+}
+.scr-mapbox__top3-row .ck-medal { flex: 0 0 auto; width: 16px; height: 16px; }
+.scr-mapbox__top3-row .ck-medal svg { display: block; width: 14px; height: 14px; }
+.scr-mapbox__top3-row > span:not(.ck-medal) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-mapbox__top3-row b { flex: 0 0 auto; color: #FFD98A; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scr-mapbox__top3-row b i { margin-left: 2px; color: var(--scr-data); font-size: 9px; font-style: normal; font-weight: 400; }
+.scr-suptab, .scr-seg__item { cursor: default; }
+@keyframes scrBarRise { from { opacity: .25; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
 /* ---------- 分段控件 ---------- */
 .scr-seg {
@@ -227,21 +328,52 @@
 .scr-seg__item:hover { color: #FFF; }
 .scr-seg__item--active { background: var(--scr-blue); color: #FFF; }
 
-/* ---------- 采购动态 ---------- */
-.scr-news { position: relative; min-height: 34px; }
-.scr-news__row {
-  position: absolute; left: 0; right: 0; top: 0;
-  font-size: 13px; line-height: 1.5; color: var(--scr-gold);
-  opacity: 0; transition: opacity .5s ease;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* ---------- 采购动态：项目 × 分供商横向滚动 ---------- */
+.scr-news { position: relative; min-height: 28px; overflow: hidden; white-space: nowrap; }
+.screen-page__month-panel .scr-news { margin-bottom: 6px; }
+.scr-news__track { display: inline-flex; align-items: center; width: max-content; animation: scrNewsTicker 46s linear infinite; }
+.scr-news__item { flex: 0 0 auto; color: var(--scr-gold); font-size: 12px; line-height: 28px; }
+.scr-news__item span { color: #C4D6E5; }
+.scr-news__item b { margin: 0 4px; font-weight: 400; color: #D8E8F5; }
+.scr-news__item strong { color: var(--scr-gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.scr-news__item i { margin: 0 20px; color: rgba(125, 176, 209, .5); font-style: normal; }
+@keyframes scrNewsTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+/* 鼠标悬停轮播组件上方时暂停，移开后继续（JS 给所在面板加 .scr-paused，:hover 兼容纯 CSS） */
+.scr-paused .scr-marquee__track,
+.scr-marquee:hover .scr-marquee__track,
+.scr-paused .scr-news__track,
+.scr-news:hover .scr-news__track,
+.scr-paused .scr-matflow__track,
+.scr-matflow:hover .scr-matflow__track,
+.scr-paused .scr-vnews__track,
+.scr-vnews:hover .scr-vnews__track { animation-play-state: paused; }
+
+/* ---------- 主材采购：三类材料数量与金额六块横向滚动 ---------- */
+.scr-matflow { overflow: hidden; white-space: nowrap; }
+.scr-matflow__track { display: inline-flex; gap: 9px; width: max-content; animation: scrMatTicker 26s linear infinite; }
+.scr-matflow__card, .scr-matstep__card { position: relative; }
+/* 主材采购卡片：与其他数字卡一致，上方左右加直角加粗角标 */
+.scr-matflow__card::before, .scr-matflow__card::after,
+.scr-matstep__card::before, .scr-matstep__card::after {
+  content: ''; position: absolute; width: 11px; height: 11px; pointer-events: none;
+  border-color: var(--scr-line-2); border-style: solid;
 }
-.scr-news__row--active { opacity: 1; }
+.scr-matflow__card::before, .scr-matstep__card::before { left: 0; top: 0; border-width: 2px 0 0 2px; }
+.scr-matflow__card::after, .scr-matstep__card::after { right: 0; top: 0; border-width: 2px 2px 0 0; }
+.scr-matflow__card {
+  flex: 0 0 118px; padding: 6px 8px; border: 1px solid var(--scr-line); border-radius: 3px;
+  background: var(--scr-box); box-shadow: inset 0 0 12px rgba(25, 133, 206, 0.12);
+}
+.scr-matflow__card span { display: block; color: var(--scr-text-2); font-size: 10px; }
+.scr-matflow__card b { display: block; margin-top: 3px; color: #FFF; font-size: 17px; font-variant-numeric: tabular-nums; }
+.scr-matflow__card i { margin-left: 3px; color: var(--scr-data); font-size: 9px; font-style: normal; font-weight: 400; }
+@keyframes scrMatTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* ---------- 分供商规模：左侧类型切换 + 右侧柱状 ---------- */
-.scr-supwrap { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 18px; height: 100%; min-height: 0; }
-.scr-suptabs { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.scr-supwrap { display: grid; grid-template-columns: 118px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 36px; height: 100%; min-height: 0; }
+.scr-suptabs { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 0; }
 .scr-suptab {
-  height: 38px; display: grid; place-items: center; cursor: pointer;
+  height: 32px; display: grid; place-items: center; cursor: pointer;
   border: 1px solid var(--scr-line); border-radius: 4px;
   background: var(--scr-box);
   font-size: 13px; color: var(--scr-text-2); white-space: nowrap;
@@ -253,11 +385,16 @@
   background: linear-gradient(90deg, rgba(10, 120, 190, 0.95) 0%, rgba(6, 70, 120, 0.9) 100%);
   box-shadow: 0 0 14px rgba(0, 180, 255, 0.45), inset 0 0 12px rgba(0, 200, 255, 0.3);
 }
-.scr-supchart { min-width: 0; height: 100%; min-height: 170px; }
+.scr-supchart { min-width: 0; height: 100%; min-height: 0; }
+.screen-page__supplier-panel .screen-panel__body { overflow: hidden; }
 
 /* ---------- 大屏表格 ---------- */
 .scr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-/* 左栏榜单：行高压 1px，TOP10 才能完整落在面板内（否则每屏都露出被切的一行） */
+/* 左栏榜单：固定两列金额宽度，长表头也不把上年度金额挤出面板 */
+.screen-page__rank-panel .scr-table { table-layout: fixed; }
+.screen-page__rank-panel .scr-table thead th { font-size: 10px; }
+.screen-page__rank-panel .scr-table th:nth-child(3),
+.screen-page__rank-panel .scr-table th:nth-child(4) { width: 96px; }
 .screen-page__rank-panel .scr-table th, .screen-page__rank-panel .scr-table td { height: 25px; }
 .scr-table th, .scr-table td { padding: 0 10px; height: 26px; text-align: left; white-space: nowrap; }
 .scr-table thead th {
@@ -266,6 +403,9 @@
   color: var(--scr-blue-2); font-weight: 400; font-size: 13px;
   border-bottom: 1px solid var(--scr-line);
 }
+/* 轮播表（采购榜单 / 平均采购时效）表头字段收紧，保证 1360 下也不超出可视范围 */
+.scr-table.scr-marquee__table--head th { font-size: 10px; padding: 0 5px; letter-spacing: 0; }
+.scr-marquee__table--body td { padding: 0 6px; }
 .scr-table tbody tr:hover { background: rgba(0, 142, 224, 0.14); }
 .scr-table td { color: var(--scr-text); font-variant-numeric: tabular-nums; }
 .scr-table .is-num { text-align: right; }
@@ -279,25 +419,6 @@
   box-shadow: 0 0 10px rgba(230, 40, 40, 0.65);
 }
 
-/* ---------- 底部播报条 ---------- */
-.screen-page__footer {
-  position: relative; z-index: 2; flex: 0 0 auto;
-  height: 34px; display: flex; align-items: center; gap: 12px;
-  padding: 0 26px; font-size: 12px; color: var(--scr-text-2);
-  border-top: 1px solid var(--scr-border);
-}
-.screen-page__footer-tag { flex: 0 0 auto; color: var(--scr-accent-2); font-weight: 600; letter-spacing: 1px; }
-.screen-page__footer-track { flex: 1; overflow: hidden; white-space: nowrap; }
-.screen-page__footer-track > span { display: inline-block; padding-left: 100%; animation: scr-ticker 30s linear infinite; }
-.screen-page__footer-status { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
-.screen-page__footer-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--scr-green);
-  box-shadow: 0 0 8px var(--scr-green); animation: scr-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes scr-ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
-@keyframes scr-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-
 /* ---------- 滚动条 ---------- */
 .screen-page ::-webkit-scrollbar { width: 6px; height: 6px; }
 .screen-page ::-webkit-scrollbar-track { background: transparent; }
@@ -305,14 +426,42 @@
 .screen-page ::-webkit-scrollbar-thumb:hover { background: rgba(0, 142, 224, 0.65); }
 
 @media (max-width: 1600px) {
-  .screen-page__grid { grid-template-columns: 304px minmax(0, 1fr) 364px; gap: 12px 16px; padding: 6px 18px 10px; }
+  .screen-page__grid { grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 12px 16px; padding: 6px 18px 10px; }
   .screen-page__title-main { font-size: 22px; letter-spacing: 4px; }
-  .screen-panel__title { font-size: 16px; height: 27px; }
+  .screen-panel__title { font-size: 15px; height: 27px; }
   .scr-kv__value { font-size: 19px; }
-  .scr-supwrap { grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+  .scr-supwrap { grid-template-columns: 104px minmax(0, 1fr); gap: 20px; }
+  .screen-page__overview-panel .scr-kvrow { padding: 0 12px; gap: 5px; }
+  .screen-page__overview-panel .scr-kv { padding-left: 3px; padding-right: 3px; }
+  .screen-page__overview-panel .scr-kv__label { font-size: 10px; }
+  .screen-page__overview-panel .scr-kv__value { font-size: 18px; }
+  .screen-page__overview-panel .scr-kv__unit { font-size: 9px; margin-left: 2px; }
+  .screen-page__rank-panel .scr-table { font-size: 11px; }
+  .screen-page__rank-panel .scr-table thead th,
+  .scr-table.scr-marquee__table--head th { font-size: 9px; padding: 0 4px; }
+  .screen-page__rank-panel .scr-table th:nth-child(3),
+  .screen-page__rank-panel .scr-table th:nth-child(4) { width: 74px; }
+  .screen-page__rank-panel .scr-table th,
+  .screen-page__rank-panel .scr-table td { padding-left: 5px; padding-right: 5px; }
+  .scr-marquee .scr-col-idx { width: 36px; }
+  .scr-marquee--rank .scr-col-amt { width: 74px; }
+  .scr-marquee--lead .scr-col-val { width: 80px; }
 }
 
 /* 1360 最低宽度：右栏数值卡只有 93px 内容宽，「1,932.62亿元」在 18px 下差 5px 被省略号截断 */
 @media (max-width: 1500px) {
-  .screen-page__side .scr-kv__value { font-size: 16px; }
+  .screen-page__side .scr-kv { padding-left: 6px; padding-right: 6px; }
+  .screen-page__side .scr-kv__value { font-size: 15px; }
+  .scr-mapbox__top3 { width: 122px; padding: 6px 7px; }
+  .scr-mapbox__top3-row { font-size: 10px; }
+  .scr-mapbox__top3-row b { font-size: 10px; }
+  .screen-page__overview-panel .scr-kvrow { padding: 0 8px; gap: 4px; }
+  .screen-page__overview-panel .scr-kv { padding-left: 2px; padding-right: 2px; }
+  .screen-page__overview-panel .scr-kv__label { font-size: 9px; }
+  .screen-page__overview-panel .scr-kv__value { font-size: 16px; letter-spacing: -0.4px; }
+  .screen-page__overview-panel .scr-kv__unit { font-size: 8px; }
+  .screen-page__rank-panel .scr-table { font-size: 10px; }
+  .screen-page__rank-panel .scr-table thead th { font-size: 9px; }
+  .screen-page__rank-panel .scr-table th,
+  .screen-page__rank-panel .scr-table td { padding-left: 4px; padding-right: 4px; }
 }

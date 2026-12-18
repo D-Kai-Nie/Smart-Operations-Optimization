@@ -35,7 +35,6 @@
 .ck-filter__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--sp-xl); margin-bottom: 10px; }
 .ck-filter__item { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .ck-filter__label { font-size: 14px; color: #333; white-space: nowrap; }
-.ck-req { color: var(--color-danger); margin-left: 2px; font-weight: 400; }
 /* 筛选条底栏：展开/收起在左，条件反馈居中偏左，查询/清空/重置贴右下角
    （此前操作按钮塞在最后一行字段之间，展开后位置还会被「更多条件」挤走） */
 .ck-filter__foot {
@@ -64,8 +63,6 @@ select.ck-field {
 }
 input.ck-field { display: inline-block; min-width: 190px; }
 .ck-field--select:focus, .ck-field--input:focus { outline: none; border-color: var(--action-blue); }
-/* 只读展示值（如物料小类，由上方卡片联动决定）：非输入框样式，避免误认成能填 */
-.ck-field--ro { background: #FAFBFC; color: #4A5568; cursor: default; }
 .ck-info {
   display: inline-grid; place-items: center; width: 13px; height: 13px; margin-left: 4px;
   border-radius: 50%; background: #CBD5E1; color: #FFF; font-size: 9px; font-style: normal;
@@ -428,10 +425,12 @@ input.ck-field { display: inline-block; min-width: 190px; }
      卡片上必须写明百分比的口径；此前底部那条渐变进度条没有可读基准，已去掉）
    ============================================================ */
 .ck-savecard__rate {
-  display: flex; align-items: baseline; gap: 6px; margin-top: 6px;
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin-top: 6px;
   font-size: 12px; color: var(--color-text-tertiary);
 }
 .ck-savecard__rate b { font-size: 14px; color: var(--data-blue); font-variant-numeric: tabular-nums; }
+/* 卡片副行允许整体换行，但文字块自身不拆，避免窄卡里出现「降本 金 额」断字 */
+.ck-savecard__rate > span, .ck-savecard__rate > b { white-space: nowrap; }
 
 /* 六项降本 · 明细清单表头行：左侧口径提示 + 右侧设置列齿轮 */
 .ck-savehead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-lg); margin: var(--sp-md) 0 var(--sp-sm); }
@@ -449,11 +448,6 @@ input.ck-field { display: inline-block; min-width: 190px; }
 /* 六项降本 · 卡片区右上角的「金额 / 占比」放大口径切换 */
 .ck-kpihead { display: flex; justify-content: flex-end; margin: 0 0 var(--sp-sm); }
 .ck-kpihead .dsc-tabs { margin-bottom: 0; }
-
-/* 卡片副行：占比放大模式下副行是「降本金额 xxx 万元」，7 列窄卡里允许整体换行，
-   但文字块自身不拆（否则会出现「降本 金 额」这种断字） */
-.ck-savecard__rate { flex-wrap: wrap; row-gap: 2px; }
-.ck-savecard__rate > span, .ck-savecard__rate > b { white-space: nowrap; }
 
 /* P0-1：指标卡跳转落点 —— 顶栏 56 + 面包屑 40 固定，滚动后给区块留出这段高度 */
 .ck-sec { scroll-margin-top: 104px; }

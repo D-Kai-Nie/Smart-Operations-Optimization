@@ -35,6 +35,37 @@
     };
   }
 
+  /* 结算与合同共用的收入价 / 成本价 / 降本字段：每次返回新列对象，避免调用方互相修改配置 */
+  function financialCols() {
+    return [
+      C('inPriceTax', '收入价含税单价', 130, { num: true }), C('inAmtTax', '收入价含税金额', 130, { num: true }),
+      C('inTaxRate', '收入价税率', 110, { num: true }), C('inPriceNoTax', '收入价不含税单价', 140, { num: true }),
+      C('inAmtNoTax', '收入价不含税金额', 140, { num: true }),
+      C('costPriceTax', '成本价含税单价', 130, { num: true }), C('costAmtTax', '成本价含税金额', 130, { num: true }),
+      C('costTaxRate', '成本价税率', 110, { num: true }), C('costPriceNoTax', '成本价不含税单价', 140, { num: true }),
+      C('costAmtNoTax', '成本价不含税金额', 140, { num: true }),
+      C('costDown', '成本降低率', 110, { num: true, pct: true, range: [0, 50] }),
+      C('bargainDown', '二次议价成本降低率', 150, { num: true, pct: true }),
+      C('benefit', '采购效益率', 110, { num: true, pct: true })
+    ];
+  }
+  /* 采购 / 物资局级总览共用筛选字段，只有统计粒度状态不同 */
+  function overviewFields(orgOpts, grainValue) {
+    return [
+      { name: 'date', label: '统计日期-范围', type: 'daterange', value: D.defaultRange, wide: true,
+        grain: ['日', '月', '季', '年'], grainValue: grainValue },
+      { name: 'org2', label: '二级单位', type: 'select', options: orgOpts },
+      { name: 'org3', label: '三级单位', type: 'select', options: D.subOrgs.map(function (s) { return s.name; }) },
+      { name: 'pStatus', label: '项目状态', type: 'multi', options: D.STATUS },
+      { name: 'pType', label: '项目类型', type: 'multi', options: D.TYPES },
+      { name: 'matBig', label: '物料大类', type: 'tree', options: D.material.big.map(function (x) { return { value: x, label: x }; }) },
+      { name: 'matMid', label: '物料中类', type: 'tree', options: D.material.mid.map(function (x) { return { value: x, label: x }; }) },
+      { name: 'matSmall', label: '物料小类', type: 'tree', options: [
+        { label: '钢材', children: D.material.small.slice(0, 24).map(function (x) { return { value: x, label: x }; }) },
+        { label: '其他材料', children: D.material.small.slice(24).map(function (x) { return { value: x, label: x }; }) }] }
+    ];
+  }
+
   const COLS = {
     /* 附录 D 物资结算明细（列序对齐 Axure「物资数据报表 › 明细」：
        单据信息 → 物料信息 → 金额信息 → 降本指标 → 关联单据） */
@@ -56,15 +87,7 @@
       C('contractAmt', '合同总金额', 120, { num: true }), C('orderedAmt', '合同已下单金额', 140, { num: true }),
       C('settledAmt', '合同已结算金额(包含本次结算)', 210, { num: true }),
       C('unsettledAmt', '合同未结算金额(包含本次结算)', 210, { num: true }),
-      C('inPriceTax', '收入价含税单价', 130, { num: true }), C('inAmtTax', '收入价含税金额', 130, { num: true }),
-      C('inTaxRate', '收入价税率', 110, { num: true }), C('inPriceNoTax', '收入价不含税单价', 140, { num: true }),
-      C('inAmtNoTax', '收入价不含税金额', 140, { num: true }),
-      C('costPriceTax', '成本价含税单价', 130, { num: true }), C('costAmtTax', '成本价含税金额', 130, { num: true }),
-      C('costTaxRate', '成本价税率', 110, { num: true }), C('costPriceNoTax', '成本价不含税单价', 140, { num: true }),
-      C('costAmtNoTax', '成本价不含税金额', 140, { num: true }),
-      C('costDown', '成本降低率', 110, { num: true, pct: true, range: [0, 50] }),
-      C('bargainDown', '二次议价成本降低率', 150, { num: true, pct: true }),
-      C('benefit', '采购效益率', 110, { num: true, pct: true }),
+      ...financialCols(),
       C('contractCode', '合同编号', 150, { link: true }), C('orderCode', '订单编号', 150, { link: true }),
       C('receiveCode', '收料单号', 150, { link: true }), C('pickCode', '领料单号', 150, { link: true }),
       C('pickUnit', '领料单位', 190)
@@ -100,15 +123,7 @@
       C('priceTax', '含税单价', 110, { num: true }), C('amtTax', '含税金额', 120, { num: true }),
       C('taxRate', '税率', 80, { num: true }), C('priceNoTax', '不含税单价', 110, { num: true }),
       C('amtNoTax', '不含税金额', 120, { num: true }), C('taxAmt', '税额', 100, { num: true }),
-      C('inPriceTax', '收入价含税单价', 130, { num: true }), C('inAmtTax', '收入价含税金额', 130, { num: true }),
-      C('inTaxRate', '收入价税率', 110, { num: true }), C('inPriceNoTax', '收入价不含税单价', 140, { num: true }),
-      C('inAmtNoTax', '收入价不含税金额', 140, { num: true }),
-      C('costPriceTax', '成本价含税单价', 130, { num: true }), C('costAmtTax', '成本价含税金额', 130, { num: true }),
-      C('costTaxRate', '成本价税率', 110, { num: true }), C('costPriceNoTax', '成本价不含税单价', 140, { num: true }),
-      C('costAmtNoTax', '成本价不含税金额', 140, { num: true }),
-      C('costDown', '成本降低率', 110, { num: true, pct: true, range: [0, 50] }),
-      C('bargainDown', '二次议价成本降低率', 150, { num: true, pct: true }),
-      C('benefit', '采购效益率', 110, { num: true, pct: true }),
+      ...financialCols(),
       C('hostPriceTax', '承办家含税单价', 130, { num: true }),
       C('orderAmt', '下单金额', 120, { num: true }), C('orderPct', '下单比例', 100, { num: true }),
       C('acceptAmt', '验收金额', 120, { num: true }), C('acceptPct', '验收比例', 100, { num: true }),
@@ -228,19 +243,7 @@
         ];
       }
       /* 物资报表-总览 */
-      return [
-        { name: 'date', label: '统计日期-范围', type: 'daterange', value: D.defaultRange, wide: true,
-          grain: ['日', '月', '季', '年'], grainValue: RS.matGrain },
-        { name: 'org2', label: '二级单位', type: 'select', options: orgOpts },
-        { name: 'org3', label: '三级单位', type: 'select', options: D.subOrgs.map(function (s) { return s.name; }) },
-        { name: 'pStatus', label: '项目状态', type: 'multi', options: D.STATUS },
-        { name: 'pType', label: '项目类型', type: 'multi', options: D.TYPES },
-        { name: 'matBig', label: '物料大类', type: 'tree', options: D.material.big.map(function (x) { return { value: x, label: x }; }) },
-        { name: 'matMid', label: '物料中类', type: 'tree', options: D.material.mid.map(function (x) { return { value: x, label: x }; }) },
-        { name: 'matSmall', label: '物料小类', type: 'tree', options: [
-          { label: '钢材', children: D.material.small.slice(0, 24).map(function (x) { return { value: x, label: x }; }) },
-          { label: '其他材料', children: D.material.small.slice(24).map(function (x) { return { value: x, label: x }; }) }] }
-      ];
+      return overviewFields(orgOpts, RS.matGrain);
     }
     if (ds === 'contract') {
       const orgOpts = D.orgs.map(function (o) { return o.name; });
@@ -271,19 +274,7 @@
         ];
       }
       /* 采购报表-总览 */
-      return [
-        { name: 'date', label: '统计日期-范围', type: 'daterange', value: D.defaultRange, wide: true,
-          grain: ['日', '月', '季', '年'], grainValue: RS.purGrain },
-        { name: 'org2', label: '二级单位', type: 'select', options: orgOpts },
-        { name: 'org3', label: '三级单位', type: 'select', options: D.subOrgs.map(function (s) { return s.name; }) },
-        { name: 'pStatus', label: '项目状态', type: 'multi', options: D.STATUS },
-        { name: 'pType', label: '项目类型', type: 'multi', options: D.TYPES },
-        { name: 'matBig', label: '物料大类', type: 'tree', options: D.material.big.map(function (x) { return { value: x, label: x }; }) },
-        { name: 'matMid', label: '物料中类', type: 'tree', options: D.material.mid.map(function (x) { return { value: x, label: x }; }) },
-        { name: 'matSmall', label: '物料小类', type: 'tree', options: [
-          { label: '钢材', children: D.material.small.slice(0, 24).map(function (x) { return { value: x, label: x }; }) },
-          { label: '其他材料', children: D.material.small.slice(24).map(function (x) { return { value: x, label: x }; }) }] }
-      ];
+      return overviewFields(orgOpts, RS.purGrain);
     }
     if (ds === 'asset') {
       /* 查询条件与两张表的列对应：二级 / 三级单位 + 项目及项目属性；

@@ -10,7 +10,11 @@
      模块导航（PRD §5 信息架构 F1–F8）
      ============================================================ */
   const MENU = [
-    { key: 'screen', name: '数据大屏', page: 'screen', desc: '对外展示 / 门户' },
+    /* 数据大屏：原深色科技风与国企公共展示风并列，原路由 page=screen 不变 */
+    { key: 'screen-group', name: '数据大屏', desc: '对外展示 / 原方案与备用方案', children: [
+      { key: 'screen', name: '大屏', page: 'screen', desc: '深色科技风 · 现有版本' },
+      { key: 'screen-alt', name: '大屏（备用方案）', page: 'screen-alt', desc: '国企公共展示风 · 大厅 / 前台' }
+    ] },
     { key: 'cockpit', name: '局驾驶舱', page: 'cockpit', desc: '局级全景分析' },
     { key: 'project', name: '项目驾驶舱', page: 'project', desc: '项目级业务全过程' },
     /* 采购 / 物资 / 资源：一级父级菜单，下挂各自的「管理看板」与原数据报表 */
@@ -323,8 +327,9 @@
     container.innerHTML = '';
     /* 未知组织：身份无法解析时 fail-closed，不渲染任何业务数据（含全局口径卡片） */
     const denied = !D.scope.valid;
-    const isScreen = q.page === 'screen' && !denied;
+    const isScreen = (q.page === 'screen' || q.page === 'screen-alt') && !denied;
     container.classList.toggle('dsc-content--screen', isScreen);
+    container.classList.toggle('dsc-content--screen-alt', q.page === 'screen-alt' && !denied);
     const html = denied
       ? D.emptyView({
         title: '无数据权限',
@@ -352,7 +357,7 @@
      这里统一补 tabindex + role（不改变任何视觉与交互逻辑），Enter / Space 触发点击。
      ============================================================ */
   const KEY_SEL = [
-    '.dsc-tabs__item', '.ck-tab', '.ck-link--adv', '.dsc-colgear', '.scr-seg__item',
+    '.dsc-tabs__item', '.ck-tab', '.ck-link--adv', '.dsc-colgear',
     '[data-ck-metric]', '[data-mb-metric]', '[data-ab-metric]', '[data-pb-metric]',
     '[data-mb-save]', '[data-sb-go]', '[data-pj-metric]', '[data-cstat]',
     '[data-goto-report]', '.dsc-kpi--clickable', '.drill-path__crumb',
@@ -473,13 +478,14 @@
     /* 依据当前页推导高亮菜单 */
     const pk = D.route.page, ds = q.ds;
     activeKey = pk === 'report' ? ('report-' + (ds || 'purchase'))
-      : { screen: 'screen', cockpit: 'cockpit', project: 'project', 'material-board': 'material-board',
+      : { screen: 'screen', 'screen-alt': 'screen-alt', cockpit: 'cockpit', project: 'project', 'material-board': 'material-board',
         'purchase-board': 'purchase-board', 'supplier-board': 'supplier-board',
         'asset-board': 'asset-board', compliance: 'compliance' }[pk] || 'cockpit';
     renderSidebar();
 
     const crumbMap = {
-      screen: ['数据大屏'], cockpit: ['局级驾驶舱'], project: ['项目驾驶舱'],
+      screen: ['数据大屏'], 'screen-alt': ['数据大屏', '大屏（备用方案）'],
+      cockpit: ['局级驾驶舱'], project: ['项目驾驶舱'],
       'material-board': ['物资管理', '物资管理看板'],
       'purchase-board': ['采购管理', '采购管理看板'],
       'supplier-board': ['资源管理', '资源管理看板'],

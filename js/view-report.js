@@ -120,9 +120,15 @@
       return all.concat(supplierReportRows(y));
     }, []);
   }
+  const resourceRowsCache = {};
+  function resourceReportRows(year) {
+    const key = year || 2026;
+    if (!resourceRowsCache[key]) resourceRowsCache[key] = D.genResourceRows(80, year);
+    return resourceRowsCache[key];
+  }
   function resourceRowsOfYears() {
     return reportYears('supplier').reduce(function (all, y) {
-      return all.concat(D.genResourceRows(80, y));
+      return all.concat(resourceReportRows(y));
     }, []);
   }
 
@@ -130,22 +136,17 @@
   function drillPath(ds) {
     const scopeName = D.scope.level === 1 ? '' : D.scope.name;
     const lv = RS.overviewLevel;
-    const cur = RS.overviewOrg || scopeName;
     if (ds === 'supplier') return '';
     /* 局总部视角从「全局」起算；受限视角从本单位起算，逐级下钻到三级 / 项目 */
     /* C2：路径用栈保存，每一级都可点回（原来只能靠「返回上一级」逐级退） */
     const stack = (RS.overviewStack || []).slice(0, Math.max(0, lv - 2));
     const parts = [D.scope.level === 1 ? '全局' : D.scope.name].concat(stack);
-    return '<div class="drill-path report-page__drill-path">' +
-      '<span>组织下钻：</span>' +
-      parts.map(function (p, i) {
-        const last = i === parts.length - 1;
-        return (i ? '<span class="drill-path__sep">&gt;</span>' : '') +
-          '<span class="drill-path__crumb' + (last ? ' drill-path__crumb--current' : '') + '"' +
-          (last ? '>' : ' data-drill-lv="' + (2 + i) + '" title="回到该层级">') + esc(p) + '</span>';
-      }).join('') +
-      (lv > 2 ? '<button class="dsc-btn dsc-btn--sm drill-path__back" data-drill-back>返回上一级</button>' : '') +
-      '</div>';
+    return D.ckUI.drillPath(parts.map(function (text, i) {
+      return { text: text, attr: 'data-drill-lv="' + (2 + i) + '" title="回到该层级"' };
+    }), {
+      currentClass: 'drill-path__crumb--current',
+      back: lv > 2 ? '<button class="dsc-btn dsc-btn--sm drill-path__back" data-drill-back>返回上一级</button>' : ''
+    });
   }
 
   /* P1-1：查询条件真的过滤结果集。

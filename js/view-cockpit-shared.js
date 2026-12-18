@@ -61,6 +61,43 @@ window.APP = window.APP || {};
         });
       }).join('') + '</div>';
   }
+  /* 前三名奖牌：局驾驶舱采购榜单与项目资源排名共用，HTML 保持完全一致 */
+  function medal(i) {
+    if (i > 2) return '<span class="ck-medal__no">' + (i + 1) + '</span>';
+    const c = ['#F5C518', '#B9C2CC', '#D08B4F'][i];
+    return '<span class="ck-medal" style="color:' + c + '"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">' +
+      '<path d="M5 1.5h6v3.2a3 3 0 0 1-6 0z"/><path d="M5 2.2H3.2v1.4a2 2 0 0 0 1.6 1.9M11 2.2h1.8v1.4a2 2 0 0 1-1.6 1.9"/>' +
+      '<path d="M7.2 7.4h1.6v2H7.2z"/><path d="M5 14.5h6v-1.6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/></svg></span>';
+  }
+  /* 饼图图例：默认输出经营类型的「名称 + 家数（占比）」；
+     values:false 时只输出色块与名称，供项目资产来源 / 周转流向复用。 */
+  function pieLegend(rows, opt) {
+    opt = opt || {};
+    const showValues = opt.values !== false;
+    const total = opt.total || rows.reduce(function (a, r) { return a + (r.value || 0); }, 0) || 1;
+    return '<div class="ck-pielegend' + (opt.cls ? ' ' + opt.cls : ' ck-pielegend--grid') + '">' +
+      rows.map(function (r) {
+        const name = opt.nameOf ? opt.nameOf(r.name, r) : r.name;
+        const title = opt.title ? ' title="' + esc(r.name) + '"' : '';
+        const share = r.share == null ? D.round((r.value || 0) / total * 100, 2) : r.share;
+        return '<span class="ck-pielegend__item"><i style="background:' + r.color + '"></i>' +
+          '<span class="ck-pielegend__name"' + title + '>' + esc(name) + '</span>' +
+          (showValues ? '<b>' + D.fmtInt(r.value) + '（' + share.toFixed(2) + '%）</b>' : '') + '</span>';
+      }).join('') + '</div>';
+  }
+  /* 组织下钻路径：只统一 HTML，层级与返回行为仍由调用方维护 */
+  function drillPath(parts, opt) {
+    opt = opt || {};
+    return '<div class="drill-path report-page__drill-path">' +
+      '<span>组织下钻：</span>' + parts.map(function (p, i) {
+        const last = i === parts.length - 1;
+        const cls = 'drill-path__crumb' +
+          (last ? (opt.currentClass ? ' ' + opt.currentClass : '')
+            : (opt.linkClass ? ' ' + opt.linkClass : ''));
+        return (i ? '<span class="drill-path__sep">&gt;</span>' : '') +
+          '<span class="' + cls + '"' + (last ? '' : ' ' + p.attr) + '>' + esc(p.text) + '</span>';
+      }).join('') + (opt.back || '') + '</div>';
+  }
   /* 指标明细表标题 + 单位数 + 设置列齿轮（三看板共用） */
   function detailListHead(o) {
     o = o || {};
@@ -105,6 +142,9 @@ window.APP = window.APP || {};
     subHead: subHead,
     metricCard: metricCard,
     metricCards: metricCards,
+    medal: medal,
+    pieLegend: pieLegend,
+    drillPath: drillPath,
     detailListHead: detailListHead,
     filterFoot: filterFoot,
     setFilterMore: setFilterMore

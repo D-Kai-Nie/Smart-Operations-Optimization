@@ -300,19 +300,22 @@
     list.forEach(function (v) { if (!v) return; cnt[v] = (cnt[v] || 0) + 1; if (cnt[v] > n) { n = cnt[v]; best = v; } });
     return best;
   }
+  const METRIC_ORG_INDEX = {};
+  D.orgs.forEach(function (o, i) { METRIC_ORG_INDEX[o.name] = i; });
+  const METRIC_BASIC_CACHE = {};
   D.metricBasicValues = function (short) {
+    if (METRIC_BASIC_CACHE[short]) return METRIC_BASIC_CACHE[short];
     const o = D.orgMap[short];
     const base = D.reportUnitMetrics(short) || {};
-    const i = D.orgs.map(function (x) { return x.name; }).indexOf(short);
-    const idx = i < 0 ? 0 : i;
+    const idx = METRIC_ORG_INDEX[short] == null ? 0 : METRIC_ORG_INDEX[short];
     const subs = D.subOrgsByParent[short] || [];
-    const pjs = D.projects.filter(function (p) { return p.org === short; });
+    const pjs = (D.projectsByOrg && D.projectsByOrg[short]) || [];
     const sumW = (base.sum || 0) / 1e4;                        // 万元
     const S = D.suppliers && D.suppliers.length ? D.suppliers : [];
     const mk = function (n) { return idx * 7 + n; };
     const cat = (base.lab + base.spec) > base.mat ? '分包类' :
       base.spec > base.lab ? '专业分包类' : '物资类';
-    return {
+    const out = {
       org2: short,
       org3: subs.length ? (subs[0].name + (subs.length > 1 ? ' 等 ' + subs.length + ' 个' : ''))
         : (D.subOrgs[mk(0) % D.subOrgs.length] || {}).name || '—',
@@ -336,6 +339,8 @@
       regionAlliance: dom(pjs.map(function (p) { return p.area; })) || D.AREAS[idx % D.AREAS.length],
       projectJV: mk(6) % 3 === 0 ? '是' : '否'
     };
+    METRIC_BASIC_CACHE[short] = out;
+    return out;
   };
 
   /* 明细行：单位 × 指标 → { name, 基本信息字段…, 指标信息字段… } */

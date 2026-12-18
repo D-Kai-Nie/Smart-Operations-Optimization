@@ -260,7 +260,10 @@
   }
   /* 降本明细：最低维度就是项目 —— 一行 = 一个项目。
      金额有正有负（部分项目当期超支，降本为负），供「降本金额正负」筛选 */
+  let MB_DETAIL_ROWS = null;
   function mbDetailRows() {
+    /* 基础项目行只由静态字典生成；勾选、下钻、正负筛选在 mbRowsFor 中另行计算 */
+    if (MB_DETAIL_ROWS) return MB_DETAIL_ROWS;
     const rows = [];
     D.orgs.forEach(function (o, oi) {
       const subs = D.subOrgsByParent[o.name] || [];
@@ -311,7 +314,8 @@
         rows.push(row);
       });
     });
-    return rows;
+    MB_DETAIL_ROWS = rows;
+    return MB_DETAIL_ROWS;
   }
   /* 按当前口径把「降本额 / 降本占比率」两列投影成通用键（列表列定义固定用 saveAmt / saveRate） */
   function mbRowsFor(key) {
@@ -415,15 +419,12 @@
     parts.push([d.org2, 'org2|' + d.org2]);
     if (d.org3) parts.push([d.org3, 'org3|' + d.org3]);
     if (d.project) parts.push([d.project, 'project|' + d.project]);
-    return '<div class="drill-path report-page__drill-path">' +
-      '<span>组织下钻：</span>' +
-      parts.map(function (p, i) {
-        const last = i === parts.length - 1;
-        return (i ? '<span class="drill-path__sep">&gt;</span>' : '') +
-          '<span class="drill-path__crumb' + (last ? '' : ' drill-path__crumb--link') + '"' +
-          (last ? '' : ' data-mb-drill="' + p[1] + '"') + '>' + esc(p[0]) + '</span>';
-      }).join('') +
-      '<button class="dsc-btn dsc-btn--sm drill-path__back" data-mb-drill-back>返回上一级</button></div>';
+    return D.ckUI.drillPath(parts.map(function (p) {
+      return { text: p[0], attr: 'data-mb-drill="' + p[1] + '"' };
+    }), {
+      linkClass: 'drill-path__crumb--link',
+      back: '<button class="dsc-btn dsc-btn--sm drill-path__back" data-mb-drill-back>返回上一级</button>'
+    });
   }
 
   D.materialSaveModel = {
