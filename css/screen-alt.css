@@ -49,7 +49,7 @@
 /* 卡片容器留 2px 内边距：避免卡片描边与角标贴着 overflow 裁切边而缺线 */
 .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .screen-panel__body,
 .screen-page--alt .screen-page__alt-stack .screen-page__alt-material-panel .screen-panel__body,
-.screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .screen-panel__body { padding: 2px; }
+.screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .screen-panel__body { padding: 2px 3px; }
 
 /* 顶栏两列内部的数字卡紧凑化（两列比原方案右栏窄，避免数值截断） */
 .screen-page--alt .screen-page__alt-stack .scr-kv { padding: 7px 7px; }
@@ -57,22 +57,21 @@
 .screen-page--alt .screen-page__alt-stack .scr-kv__unit { font-size: 9px; margin-left: 2px; }
 .screen-page--alt .screen-page__alt-stack .scr-kv__label { font-size: 10px; }
 
-/* 多维总览与本月概览四卡共用同一套卡片尺寸：高一致、两列宽一致 */
+/* 采购总览与本月概览四卡共用同一套卡片尺寸：高一致、两列宽一致 */
 .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv,
 .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv { padding: 9px 8px; }
 .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__value,
 .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__value {
   margin-top: 3px; font-size: 17px; line-height: 19px; letter-spacing: -0.2px;
 }
-/* 多维总览上方一行三卡较窄：数值降一档，保证采购总金额完整显示（行高保持一致，卡片等高） */
-.screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kvrow--3 .scr-kv__value { font-size: 15px; }
+/* 采购总览 4 卡田字布局：四卡字号、行高、尺寸完全统一（与本月概览四卡同规格） */
 .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__label,
 .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__label { font-size: 11px; }
 /* 本月概览单位字号为数值字号的一半 */
 .screen-page--alt .screen-page__alt-stack .scr-monthgrid .scr-kv__unit {
   font-size: .5em; margin-left: 2px; line-height: 1;
 }
-/* 多维总览单位同样收紧行高，保证上排与下排、本月四卡高度完全一致 */
+/* 采购总览单位同样收紧行高，保证四卡与本月四卡高度完全一致 */
 .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__unit { line-height: 1; }
 
 /* 左下 / 右下：采购榜单、平均采购时效 */
@@ -181,12 +180,13 @@
   .screen-page--alt .screen-page__lead-panel .screen-panel__head { gap: 6px; }
   .screen-page--alt .screen-page__lead-panel .screen-panel__extra { font-size: 9px; }
   .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv,
-  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv { padding: 7px 6px; }
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv { padding: 6px 6px; }
   .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__value,
-  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__value { font-size: 15px; line-height: 17px; }
-  .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kvrow--3 .scr-kv__value { font-size: 13px; }
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__value { font-size: 15px; line-height: 16px; }
   .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__label,
   .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__label { font-size: 10px; }
+  .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kvrow--2,
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-monthgrid { gap: 8px; }
   .scr-matstep__card { padding: 6px 10px 7px; }
   .scr-matstep__name { font-size: 13px; margin-bottom: 2px; }
   .scr-matstep__row { padding: 0 20px; }
@@ -194,4 +194,17 @@
   .scr-matstep__val b { font-size: 15px; }
   .scr-matstep__val i { font-size: 8px; }
   .scr-vnews__item { font-size: 10px; line-height: 1.4; }
+}
+
+/* 高度较矮的预览窗口（如 VS Code 内置预览）同样收紧四卡尺寸：
+   避免左侧 2×2 卡片超出采购总览面板而被 overflow:hidden 裁掉边框 */
+@media (max-height: 840px) {
+  .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv,
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv { padding: 6px 6px; }
+  .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__value,
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__value { font-size: 15px; line-height: 16px; }
+  .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kv__label,
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-kv__label { font-size: 10px; }
+  .screen-page--alt .screen-page__alt-stack .screen-page__multi-panel .scr-kvrow--2,
+  .screen-page--alt .screen-page__alt-stack .screen-page__alt-monthgrid-panel .scr-monthgrid { gap: 8px; }
 }

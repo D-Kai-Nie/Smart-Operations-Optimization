@@ -17,7 +17,7 @@
     const cards = D.mainMaterialAltCards || [];
     const seq = cards.concat(cards.length ? [cards[0]] : []);
     return '<section class="screen-panel screen-page__alt-material-panel">' +
-      '<div class="screen-panel__head"><span class="screen-panel__title">主材采购</span></div>' +
+      '<div class="screen-panel__head"><span class="screen-panel__title">采购主材</span></div>' +
       '<div class="screen-panel__body">' +
       '<div class="scr-matstep" id="scrMatStep"><div class="scr-matstep__viewport"><div class="scr-matstep__track">' +
       seq.map(function (c, i) {
@@ -48,8 +48,7 @@
   function altNewsPanelHtml() {
     const group = altNewsGroup();
     return '<section class="screen-panel screen-page__alt-news-panel">' +
-      '<div class="screen-panel__head"><span class="screen-panel__title">本月概览</span>' +
-      '<span class="screen-panel__extra">实时轮播</span></div>' +
+      '<div class="screen-panel__head"><span class="screen-panel__title">本月概览</span></div>' +
       '<div class="screen-panel__body"><div class="scr-vnews" id="scrVNews"><div class="scr-vnews__track">' +
       '<div class="scr-vnews__group">' + group + '</div>' +
       '<div class="scr-vnews__group" aria-hidden="true">' + group + '</div>' +

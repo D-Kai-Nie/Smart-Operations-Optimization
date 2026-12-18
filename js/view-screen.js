@@ -100,14 +100,14 @@
     }).join('');
   }
 
-  /* ---------- 右下：平均采购时效（全部二级单位，竖向轮播） ---------- */
+  /* ---------- 右下：采购时效（全部二级单位，竖向轮播；序号徽标与采购榜单一致） ---------- */
   const LEAD_ROWS = D.orgs.map(function (o) { return { name: o.name, value: o.leadTime }; })
     .sort(function (a, b) { return a.value - b.value; });
   const LEAD_AVG = D.round(LEAD_ROWS.reduce(function (a, r) { return a + r.value; }, 0) / (LEAD_ROWS.length || 1), 1);
 
   function leadPanelHtml() {
     return '<section class="screen-panel screen-page__lead-panel">' +
-      '<div class="screen-panel__head"><span class="screen-panel__title">平均采购时效</span>' +
+      '<div class="screen-panel__head"><span class="screen-panel__title">采购时效</span>' +
       '<span class="screen-panel__extra scr-leadavg">全局平均：' + D.fmtNum(LEAD_AVG, 1) + '天</span></div>' +
       '<div class="screen-panel__body">' +
       marqueeTable({
@@ -119,7 +119,7 @@
         ],
         rows: LEAD_ROWS,
         rowHtml: function (r, i) {
-          return '<tr><td><span class="scr-leadno' + (i < 3 ? ' scr-leadno--top' : '') + '">' + (i + 1) + '</span></td>' +
+          return '<tr><td>' + rankNo(i) + '</td>' +
             '<td>' + esc(r.name) + '</td>' +
             '<td class="is-num">' + D.fmtNum(r.value, 1) + '天</td></tr>';
         }
@@ -141,7 +141,7 @@
 
   function supplierPanelHtml() {
     return '<section class="screen-panel screen-page__supplier-panel">' +
-      '<div class="screen-panel__head"><span class="screen-panel__title">分供商规模</span>' +
+      '<div class="screen-panel__head"><span class="screen-panel__title">资源规模</span>' +
       '  <span class="screen-panel__extra">供应商数：<b class="is-cyan" id="scrSupTotal">' +
       D.fmtInt(SS.supTotal) + '</b> 个</span></div>' +
       '  <div class="screen-panel__body">' +
@@ -227,20 +227,18 @@
   function multiPanelHtml() {
     const h = headline();
     return '      <section class="screen-panel screen-page__multi-panel">' +
-      '        <div class="screen-panel__head"><span class="screen-panel__title">多维总览</span></div>' +
+      '        <div class="screen-panel__head"><span class="screen-panel__title">采购总览</span></div>' +
       '        <div class="screen-panel__body">' +
-      '          <div class="scr-kvrow scr-kvrow--3">' +
-      kv('采购总次数', h.bidCount, '', 0) + kv('采购签约总数', h.contractCount, '', 0) +
-      kv('采购总金额', h.totalAmt, '亿元') + '</div>' +
       '          <div class="scr-kvrow scr-kvrow--2">' +
-      kv('上线项目总数', h.building, '', 0) + kv('系统用户总数', h.suppliers, '', 0) + '</div>' +
+      kv('采购总次数', h.bidCount, '次', 0) + kv('采购签约份数', h.contractCount, '份', 0) +
+      kv('采购总金额', h.totalAmt, '亿元') + kv('用户总数', h.suppliers, '人', 0) + '</div>' +
       '        </div>' +
       '      </section>';
   }
 
   function materialPanelHtml() {
-    return '      <section class="screen-panel">' +
-      '        <div class="screen-panel__head"><span class="screen-panel__title">主材采购</span></div>' +
+    return '      <section class="screen-panel screen-page__material-panel">' +
+      '        <div class="screen-panel__head"><span class="screen-panel__title">采购主材</span></div>' +
       '        <div class="screen-panel__body"><div class="scr-matflow"><div class="scr-matflow__track">' +
       D.mainMaterialCards.concat(D.mainMaterialCards).map(function (c) {
         return '<div class="scr-matflow__card"><span>' + esc(c.name) + '数量</span><b>' + esc(c.qty) + '<i>' + esc(c.qtyUnit) + '</i></b></div>' +
@@ -253,8 +251,7 @@
   function monthPanelHtml() {
     const h = headline();
     return '      <section class="screen-panel screen-page__month-panel">' +
-      '        <div class="screen-panel__head"><span class="screen-panel__title">本月概览</span>' +
-      '          <span class="screen-panel__extra">实时轮播</span></div>' +
+      '        <div class="screen-panel__head"><span class="screen-panel__title">本月概览</span></div>' +
       '        <div class="screen-panel__body">' +
       '          <div class="scr-news" id="scrNews"><div class="scr-news__track">' + procurementTrack() + '</div></div>' +
       '          <div class="scr-kvrow scr-kvrow--3 scr-monthrow">' +
