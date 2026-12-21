@@ -1,18 +1,18 @@
 /* ============================================================
    数据大屏（备用方案）
    按《数据大屏-备用方案布局图》草图重排（内容复用原方案）：
-   · 左上：多维总览（上，占优）+ 主材采购（下，压缩；名称左上，数量/金额与数值左右拉开）
+   · 左上：采购规模（上，占优）+ 采购主材（下，压缩；名称左上，数量/金额与数值左右拉开）
    · 中上：中央地图区（采购规模）
-   · 右上：本月概览（上：竖向动态轮播吃掉富余高度；下：4 张指标卡田字布局，尺寸对齐多维总览卡片）
+   · 右上：实时动态（上：竖向动态轮播吃掉富余高度；下：4 张指标卡田字布局，尺寸对齐采购规模卡片）
    · 左下：采购榜单（全量二级单位竖向轮播，高度与左上整体对齐）
    · 中下：分供商规模（居中挤压，四类页签横向置顶）
-   · 右下：平均采购时效（全量二级单位竖向轮播，与采购榜单等宽等高）
+   · 右下：采购时效（全量二级单位竖向轮播，与采购榜单等宽等高）
    ============================================================ */
 (function (D) {
   'use strict';
   const esc = D.esc;
 
-  /* 左上区下半部：主材采购（一次完整展示一种材料：名称 / 数量 / 金额） */
+  /* 左上区下半部：采购主材（一次完整展示一种材料：名称 / 数量 / 金额） */
   function altMaterialPanelHtml() {
     const cards = D.mainMaterialAltCards || [];
     const seq = cards.concat(cards.length ? [cards[0]] : []);
@@ -34,7 +34,7 @@
       }).join('') + '</div></div></div></section>';
   }
 
-  /* 右上区上半部：本月概览里的动态条改为竖向轮播（复制一组实现无缝上滚） */
+  /* 右上区上半部：实时动态里的动态条改为竖向轮播（复制一组实现无缝上滚） */
   function altNewsGroup() {
     const items = D.screenProcurementNews();
     return items.map(function (n) {
@@ -48,14 +48,14 @@
   function altNewsPanelHtml() {
     const group = altNewsGroup();
     return '<section class="screen-panel screen-page__alt-news-panel">' +
-      '<div class="screen-panel__head"><span class="screen-panel__title">本月概览</span></div>' +
+      '<div class="screen-panel__head"><span class="screen-panel__title">实时动态</span></div>' +
       '<div class="screen-panel__body"><div class="scr-vnews" id="scrVNews"><div class="scr-vnews__track">' +
       '<div class="scr-vnews__group">' + group + '</div>' +
       '<div class="scr-vnews__group" aria-hidden="true">' + group + '</div>' +
       '</div></div></div></section>';
   }
 
-  /* 右上区下半部：本月指标 4 卡田字布局（新增「本月活跃用户」） */
+  /* 右上区下半部：实时动态 4 卡田字布局（新增「本月活跃用户」） */
   function altMonthGridHtml() {
     const h = D.screenHeadline();
     const U = D.screenUI;

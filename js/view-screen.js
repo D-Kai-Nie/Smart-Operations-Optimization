@@ -209,7 +209,7 @@
   function overviewPanelHtml() {
     const h = headline();
     return '    <section class="screen-panel screen-page__overview-panel">' +
-      '      <div class="screen-panel__head" hidden><span class="screen-panel__title">采购规模</span></div>' +
+      '      <div class="screen-panel__head" hidden><span class="screen-panel__title">采购分布</span></div>' +
       '      <div class="screen-panel__body">' +
       '        <div class="scr-kvrow scr-kvrow--3">' +
       kv('本月采购额', h.quarterAmt, '亿元') +
@@ -218,7 +218,8 @@
       '        <div class="scr-mapbox"><div class="scr-chart" id="scrMap"></div>' +
       '          <div class="scr-mapbox__badge"><div class="scr-mapbox__tip">' +
       '            <span>省市区采购额</span><b id="scrMapAmt"></b>' +
-      '          </div><div class="scr-mapbox__barwrap"><em class="scr-mapbox__rate" id="scrMapRate"></em><i class="scr-mapbox__bar" id="scrMapBar"></i></div></div>' +
+      '            <em class="scr-mapbox__rate" id="scrMapRate"></em>' +
+      '          </div></div>' +
       '          <div class="scr-mapbox__top3">' + mapTop3() + '</div></div>' +
       '      </div>' +
       '    </section>';
@@ -227,7 +228,7 @@
   function multiPanelHtml() {
     const h = headline();
     return '      <section class="screen-panel screen-page__multi-panel">' +
-      '        <div class="screen-panel__head"><span class="screen-panel__title">采购总览</span></div>' +
+      '        <div class="screen-panel__head"><span class="screen-panel__title">采购规模</span></div>' +
       '        <div class="screen-panel__body">' +
       '          <div class="scr-kvrow scr-kvrow--2">' +
       kv('采购总次数', h.bidCount, '次', 0) + kv('采购签约份数', h.contractCount, '份', 0) +
@@ -247,11 +248,11 @@
       '      </section>';
   }
 
-  /* 原「采购动态」卡片更名为「本月概览」：实时轮播动态 + 本月三项采购指标 */
+  /* 原「采购动态」→本月概览→实时动态：实时轮播动态 + 本月三项采购指标 */
   function monthPanelHtml() {
     const h = headline();
     return '      <section class="screen-panel screen-page__month-panel">' +
-      '        <div class="screen-panel__head"><span class="screen-panel__title">本月概览</span></div>' +
+      '        <div class="screen-panel__head"><span class="screen-panel__title">实时动态</span></div>' +
       '        <div class="screen-panel__body">' +
       '          <div class="scr-news" id="scrNews"><div class="scr-news__track">' + procurementTrack() + '</div></div>' +
       '          <div class="scr-kvrow scr-kvrow--3 scr-monthrow">' +
@@ -315,15 +316,12 @@
         focus: f.name, focusGlow: true, heat: true,
         valueLabel: '采购额', unit: '亿元', digits: 2, labelSize: 9
       });
-      /* 左下黄色柱图的金额与高度都随焦点省份采购额变化 */
-      const max = rows.reduce(function (m, r) { return Math.max(m, r.value); }, 0) || 1;
+      /* 右下省市区采购额与全国占比随焦点省份变化 */
       const amt = root.querySelector('#scrMapAmt');
       if (amt) amt.textContent = D.fmtNum(f.value, 2) + ' 亿元';
-      const bar = root.querySelector('#scrMapBar');
-      if (bar) bar.style.height = Math.round(24 + f.value / max * 52) + 'px';
       const rate = root.querySelector('#scrMapRate');
       const total = rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
-      if (rate) rate.textContent = D.fmtNum(f.value / total * 100, 2) + '%';
+      if (rate) rate.textContent = '全国占比 ' + D.fmtNum(f.value / total * 100, 2) + '%';
     }
     drawMapFocus();
     if (D.__mapFocusTimer) clearInterval(D.__mapFocusTimer);
@@ -331,7 +329,7 @@
       if (mapBox && mapBox.classList.contains('scr-paused')) return;
       SS.mapFocusIndex += 1;
       drawMapFocus();
-    }, 3600);
+    }, 2000);
 
     /* 时钟 */
     const clock = root.querySelector('#scrClock');
@@ -375,7 +373,7 @@
         padB: staggerX ? 34 : (compact ? 24 : 28),
         dataLabels: true, barLabelOutsideSize: compact ? 7 : 8, barLabelGap: compact ? 3 : 5,
         barWidthScale: 0.45, xSize: denseX ? 8 : 9, xStagger: staggerX,
-        gridColor: 'transparent', labelColor: '#B2E1F0', xColor: '#7FA8C4' });
+        gridColor: 'transparent', labelColor: '#00E5FF', xColor: '#7FA8C4' });
     }
     drawSuppliers();
     if (D.__supplierTimer) clearInterval(D.__supplierTimer);

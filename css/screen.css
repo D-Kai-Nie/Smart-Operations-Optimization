@@ -124,7 +124,7 @@
 .screen-page__overview-panel .scr-kv::before,
 .screen-page__overview-panel .scr-kv::after { display: none; }
 .screen-page__overview-panel .scr-kv__label { font-size: 11px; }
-.screen-page__overview-panel .scr-kv__value { margin-top: 3px; font-size: 22px; }
+.screen-page__overview-panel .scr-kv__value { margin-top: 3px; font-size: 22px; color: #FFD98A; }
 /* 右栏：面板按内容高度排布、不够高时整列滚动。
    面板若被压缩（flex 默认 0 1 auto + min-height:0）会低于内容高度，
    而 .screen-panel__body 不裁切，卡片就会溢出压住下一个面板的标题带 */
@@ -255,33 +255,23 @@
 }
 .scr-mapbox__badge {
   position: absolute; right: 4px; bottom: 5%; z-index: 2;
-  display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 8px; pointer-events: none;
+  display: flex; align-items: flex-end; pointer-events: none;
 }
 .scr-mapbox__badge span {
   font-size: 12px; color: var(--scr-data); writing-mode: horizontal-tb;
 }
 .scr-mapbox__badge b {
-  display: block; margin-top: 2px; font-size: 15px; font-weight: 700; color: #FFF;
+  display: block; margin-top: 2px; font-size: 10.5px; font-weight: 700; color: #FFD98A;
   font-variant-numeric: tabular-nums;
 }
-.scr-mapbox__barwrap {
-  position: relative; display: flex; flex-direction: column; align-items: center;
-  justify-content: flex-end; gap: 4px; min-width: 46px;
-}
-.scr-mapbox__bar {
-  display: block; width: 10px; height: 64px; border-radius: 2px 2px 0 0;
-  background: linear-gradient(180deg, #FFD98A 0%, var(--scr-gold) 100%);
-  box-shadow: 0 0 14px rgba(245, 154, 35, 0.65);
-}
 .scr-mapbox__tip {
-  display: flex; flex-direction: column; padding: 5px 8px;
+  display: flex; flex-direction: column; align-items: flex-start; min-width: 96px; padding: 5px 8px;
   border: 1px solid rgba(48, 135, 192, 0.45); background: rgba(2, 28, 50, 0.68);
 }
-.scr-mapbox__barwrap .scr-mapbox__rate,
+.scr-mapbox__rate,
 #scrMapRate {
-  display: block; position: static; color: #FFFFFF; font-size: 11px; font-weight: 700;
-  font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap;
-  text-shadow: 0 0 6px rgba(0, 0, 0, .7), 0 0 8px rgba(245, 154, 35, .45);
+  display: block; position: static; margin-top: 2px; color: #FFD98A; font-size: 10.5px; font-weight: 700;
+  font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2;
 }
 /* 地图左下角：全国采购额前三省区（无边框 / 无底纹，自然落在底板上，标题居中） */
 .scr-mapbox__top3 {
