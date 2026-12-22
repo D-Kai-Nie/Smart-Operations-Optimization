@@ -173,9 +173,9 @@
     },
     leadTime: {
       name: '采购时效',
-      /* 主指标列是「平均招采时效」（num），不是最后一个 pct（招采废标率） */
+      /* 主指标列是「平均采购时效」（num），不是最后一个 pct（招采废标率） */
       head: 'lead',
-      info: [N('lead', '平均招采时效（天）', 1), C('online', '线上评标次数'), C('bid', '评标笔数'), P('onlineRate', '在线评标率（%）'),
+      info: [N('lead', '平均采购时效（天）', 1), C('online', '线上评标次数'), C('bid', '评标笔数'), P('onlineRate', '在线评标率（%）'),
         C('openBid', '使用公开招标方式招标笔数'), C('bidAll', '总招标次数'), P('openRate', '公开招标率（%）'),
         C('fail', '废标笔数'), P('failRate', '招采废标率（%）')],
       calc: function (b) {

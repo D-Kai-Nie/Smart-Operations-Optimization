@@ -11,8 +11,6 @@
   const advActions = late('advActions'), advOpen = late('advOpen');
   const pageHead = late('pageHead'), scopePartialNote = late('scopePartialNote'), commonAfter = late('commonAfter');
   const MONTHS = UI.MONTHS;
-  /* 物资图表统一配色：金额蓝、数量绿，物资进场 / 小类分析 / 下钻弹窗共用 */
-  const MAT_SERIES = { amount: '#2F80ED', qty: '#34A853', qty2: '#7FC8F1' };
 
   /* 局驾驶舱各图表的图例熄灭状态（key → { 系列下标: true }）：
      in = 物资进场数据，lv0/lv1/lv2 = 全局 / 二级 / 三级单位物资分析 */
@@ -32,42 +30,28 @@
   /* ============================================================
      视图一：局级驾驶舱
      ============================================================ */
-  const SETTLE_MIX = [
-    { name: '物资结算', value: 418.62, color: '#2677E8' },
-    { name: '设备结算', value: 47.66, color: '#FF9B40' },
-    { name: '劳务分包结算', value: 384.91, color: '#34AC73' },
-    { name: '专业分包结算', value: 657.88, color: '#6E7DE7' },
-    { name: '专业服务结算', value: 20.24, color: '#E66D72' }
-  ];
-
-  const ANNUAL_AMT = 1424.02;
-  const LAST_ANNUAL_AMT = 818.84;
-  const TARGET_AMT = 3000;
-  const ANNUAL_YOY = D.round((ANNUAL_AMT - LAST_ANNUAL_AMT) / LAST_ANNUAL_AMT * 100, 2);
-  const TARGET_RATE = D.round(ANNUAL_AMT / TARGET_AMT * 100, 2);
-  const COST_DOWN = D.REPORT_BUREAU.cdSum;
-  const CENTRAL = D.REPORT_BUREAU.central;
-  const SAVE_AMT = D.round(ANNUAL_AMT * COST_DOWN / 100, 2);
-  /* 本年 / 本月 / 上年度时间范围：报表深链接与卡片上年度跳转共用 */
-  const THIS_MONTH = [D.today.slice(0, 7) + '-01', D.today];
-  const LAST_MONTH = ['2025-09-01', '2025-09-30'];
-  const LAST_YEAR = ['2025-01-01', '2025-12-31'];
-
-  const BIG_KPI = [
-    { key: 'annual', icon: '年', label: '本年度采购金额', value: D.fmtNum(ANNUAL_AMT, 2), unit: '亿元',
-      last: D.fmtNum(LAST_ANNUAL_AMT, 2) + ' 亿元', yoy: '+' + D.fmtNum(ANNUAL_YOY, 2) + '%',
-      jump: 'report', range: 'year' },
-    { key: 'month', icon: '月', label: '本月度采购金额', value: '0.59', unit: '亿元',
-      last: '0.56 亿元', yoy: '+4.80%', jump: 'report', range: 'month' },
-    { key: 'suppliers', icon: 'supplier', label: '在库分供商数量', value: '61,854', unit: '家',
-      last: '55,003 家', jump: 'supplier-board' },
-    { key: 'costDown', icon: 'percent', label: '采购成本降低率', value: D.fmtNum(COST_DOWN, 2), unit: '%',
-      last: D.fmtNum(D.round(COST_DOWN - 0.60, 2), 2) + '%', yoy: '+0.60%', jump: 'purchase-board' },
-    { key: 'save', icon: 'money', label: '采购降本总金额', value: D.fmtNum(SAVE_AMT, 2), unit: '亿元',
-      last: D.fmtNum(D.round(SAVE_AMT / 1.092, 2), 2) + ' 亿元', yoy: '+9.20%', jump: 'material-board' },
-    { key: 'central', icon: 'central', label: '物资设备集中采购率', value: D.fmtNum(CENTRAL, 2), unit: '%',
-      last: D.fmtNum(D.round(CENTRAL - 2.70, 2), 2) + '%', yoy: '+2.70%', jump: 'purchase-board' }
-  ];
+  /* 采购金额 / 采购规模核心指标口径与计算统一由 cockpit-metrics.js 提供（无 DOM 依赖，便于单测） */
+  const CM = D.cockpitMetrics;
+  const SETTLE_MIX = CM.SETTLE_MIX, ANNUAL_AMT = CM.ANNUAL_AMT, LAST_ANNUAL_AMT = CM.LAST_ANNUAL_AMT;
+  const TARGET_AMT = CM.TARGET_AMT, ANNUAL_YOY = CM.ANNUAL_YOY, TARGET_RATE = CM.TARGET_RATE;
+  const COST_DOWN = CM.COST_DOWN, CENTRAL = CM.CENTRAL, SAVE_AMT = CM.SAVE_AMT;
+  const THIS_MONTH = CM.THIS_MONTH, LAST_MONTH = CM.LAST_MONTH, LAST_YEAR = CM.LAST_YEAR;
+  const BIG_KPI = CM.BIG_KPI;
+  /* 主材卡片数据与渲染由 cockpit-material-cards.js 提供（保持原方法名） */
+  const CMC = D.cockpitMaterialCards;
+  const MAT_CARDS = CMC.MAT_CARDS, MAT_CUSTOM_DATA = CMC.MAT_CUSTOM_DATA;
+  const matCardRows = CMC.matCardRows, matCardMarkup = CMC.matCardMarkup, matCustomData = CMC.matCustomData;
+  const matCustomCard = CMC.matCustomCard, matCustomIcon = CMC.matCustomIcon, matIcon = CMC.matIcon;
+  /* 采购榜单数据 / 列渲染由 cockpit-board.js 提供（保持原方法名） */
+  const CB = D.cockpitBoard;
+  const BOARD = CB.BOARD, boardNames = CB.boardNames, boardRows = CB.boardRows;
+  const boardJump = CB.boardJump, boardTop = CB.boardTop, boardColumns = CB.boardColumns;
+  /* 物资下钻（图表 / 结算明细 / 三级联动）由 cockpit-drill.js 提供（保持原方法名） */
+  const CD = D.cockpitDrill;
+  const MAT_SERIES = CD.MAT_SERIES, DRILL = CD.DRILL;
+  const drillHash = CD.drillHash, drillLabels = CD.drillLabels, drillChartData = CD.drillChartData;
+  const drillTableRows = CD.drillTableRows, drillModal = CD.drillModal;
+  const openMaterialDrill = CD.openMaterialDrill, openProjectDrill = CD.openProjectDrill;
 
   const KPI_ICON = {
     supplier: '<path d="M2.2 14.6V5.4h5.1v9.2M7.3 14.6V3.2h3.5v11.4M10.8 14.6V7.2h3v7.4"/><path d="M3.7 7.2h1M5.5 7.2h1M3.7 9.6h1M5.5 9.6h1M3.7 12h1M5.5 12h1M8.5 5.6h1M8.5 8h1M8.5 10.4h1"/>',
@@ -240,394 +224,11 @@
       '</div>');
   }
 
-  const MAT_CARDS = [
-    { name: '钢筋', icon: 0, amt: '172.84', qty: '487.37', qtyUnit: '万吨', price: '3,546.43', priceUnit: '元/吨', pct: 25.22 },
-    { name: '混凝土', icon: 1, amt: '105.68', qty: '3,356.38', qtyUnit: '万立方米', price: '314.87', priceUnit: '元/立方米', pct: 15.42 },
-    { name: '电力电缆', icon: 3, amt: '24.26', qty: '7,099.41', qtyUnit: '万米', price: '34.17', priceUnit: '元/米', pct: 3.54 }
-  ];
-  /* 原大屏「主材采购」复用同一组三类主材数量与金额 */
-  D.mainMaterialCards = MAT_CARDS;
-
-  const MAT_CUSTOM_DATA = {
-    '水泥': { amt: '10.25', qty: '324.47', qtyUnit: '万吨', price: '315.89', priceUnit: '元/吨', pct: 1.50 },
-    '普通钢筋': { amt: '172.84', qty: '487.37', qtyUnit: '万吨', price: '3,546.43', priceUnit: '元/吨', pct: 25.22 },
-    '普通混凝土': { amt: '105.68', qty: '3,356.38', qtyUnit: '万立方米', price: '314.87', priceUnit: '元/立方米', pct: 15.42 },
-    '电力电缆': { amt: '24.26', qty: '7,099.41', qtyUnit: '万米', price: '34.17', priceUnit: '元/米', pct: 3.54 },
-    '钢结构制作件': { amt: '25.29', qty: '12.60', qtyUnit: '万吨', price: '2,007.14', priceUnit: '元/吨', pct: 5.65 },
-    '碎石': { amt: '9.13', qty: '45.65', qtyUnit: '万吨', price: '200.00', priceUnit: '元/吨', pct: 2.04 },
-    '混凝土用砂': { amt: '5.22', qty: '26.10', qtyUnit: '万吨', price: '200.00', priceUnit: '元/吨', pct: 1.17 },
-    '木模板': { amt: '6.34', qty: '21.10', qtyUnit: '万张', price: '300.00', priceUnit: '元/张', pct: 1.42 },
-    '焊接钢管': { amt: '3.26', qty: '1.28', qtyUnit: '万吨', price: '2,546.88', priceUnit: '元/吨', pct: 0.73 }
-  };
-  /* 备用大屏主材采购：一次完整展示一种材料（名称 / 数量 / 金额），
-     在原有钢筋、混凝土、电力电缆基础上追加钢结构、水泥，数值复用物资小类口径 */
-  D.mainMaterialAltCards = [
-    { name: '钢筋', qty: MAT_CUSTOM_DATA['普通钢筋'].qty, qtyUnit: MAT_CUSTOM_DATA['普通钢筋'].qtyUnit, amt: MAT_CUSTOM_DATA['普通钢筋'].amt },
-    { name: '混凝土', qty: MAT_CUSTOM_DATA['普通混凝土'].qty, qtyUnit: MAT_CUSTOM_DATA['普通混凝土'].qtyUnit, amt: MAT_CUSTOM_DATA['普通混凝土'].amt },
-    { name: '电力电缆', qty: MAT_CUSTOM_DATA['电力电缆'].qty, qtyUnit: MAT_CUSTOM_DATA['电力电缆'].qtyUnit, amt: MAT_CUSTOM_DATA['电力电缆'].amt },
-    { name: '钢结构', qty: MAT_CUSTOM_DATA['钢结构制作件'].qty, qtyUnit: MAT_CUSTOM_DATA['钢结构制作件'].qtyUnit, amt: MAT_CUSTOM_DATA['钢结构制作件'].amt },
-    { name: '水泥', qty: MAT_CUSTOM_DATA['水泥'].qty, qtyUnit: MAT_CUSTOM_DATA['水泥'].qtyUnit, amt: MAT_CUSTOM_DATA['水泥'].amt }
-  ];
-  function matCardRows(c) {
-    return '<div class="ck-matcard__row"><span>采购总金额</span><b>' + esc(c.amt) + '</b><i>亿元</i></div>' +
-      '<div class="ck-matcard__row"><span>采购总数量</span><b>' + esc(c.qty) + '</b><i>' + esc(c.qtyUnit) + '</i></div>' +
-      '<div class="ck-matcard__row"><span>采购平均价</span><b>' + esc(c.price) + '</b><i>' + esc(c.priceUnit) + '</i></div>';
-  }
-  function matCardMarkup(c, i) {
-    return '<div class="ck-matcard' + (i === 0 ? ' ck-matcard--active' : '') + '">' +
-      '<div class="ck-matcard__left">' +
-      '<div class="ck-matcard__head"><span class="ck-matcard__icon">' + matIcon(c.icon) + '</span>' +
-      '<span class="ck-matcard__name">' + esc(c.name) + '</span></div>' +
-      matCardRows(c) +
-      '</div>' +
-      '<div class="ck-matcard__right"><div class="dsc-chart" id="ckRing' + i + '" style="height:100px;width:100px"></div>' +
-      '<div class="ck-matcard__pctlabel">采购总金额占比</div></div></div>';
-  }
-  function matCustomData(name) {
-    if (MAT_CUSTOM_DATA[name]) return MAT_CUSTOM_DATA[name];
-    let n = 0;
-    String(name).split('').forEach(function (ch) { n += ch.charCodeAt(0); });
-    const unit = D.material.unitOf(name);
-    const unitTxt = { 'm³': '立方米', '㎡': '平方米' }[unit] || unit;
-    return {
-      amt: D.round(2 + (n % 1800) / 100, 2).toFixed(2),
-      qty: D.round(50 + (n % 3000), 2).toLocaleString('zh-CN'),
-      qtyUnit: '万' + unitTxt,
-      price: D.round(80 + (n % 3200), 2).toLocaleString('zh-CN'),
-      priceUnit: '元/' + unitTxt,
-      pct: D.round(0.5 + (n % 400) / 100, 2)
-    };
-  }
-  function matCustomCard() {
-    const name = CS.matCustom || '水泥';
-    const data = matCustomData(name);
-    const options = D.material.small.slice();
-    Object.keys(MAT_CUSTOM_DATA).forEach(function (n) {
-      if (options.indexOf(n) < 0) options.push(n);
-    });
-    if (options.indexOf(name) < 0) options.unshift(name);
-    return '<div class="ck-matcard ck-matcard--custom" data-ck-matcustom-card>' +
-      '<div class="ck-matcard__head ck-matcard__head--custom">' +
-      '<span class="ck-matcard__icon">' + matCustomIcon() + '</span>' +
-      '<select class="ck-matcard__select" data-ck-matcustom aria-label="选择自定义主材">' +
-      options.map(function (o) {
-        return '<option value="' + esc(o) + '"' + (o === name ? ' selected' : '') + '>' + esc(o) + '</option>';
-      }).join('') + '</select></div>' +
-      '<div class="ck-matcard__left">' + matCardRows(data) + '</div>' +
-      '<div class="ck-matcard__right"><div class="dsc-chart" id="ckRing3" style="height:100px;width:100px"></div>' +
-      '<div class="ck-matcard__pctlabel">采购总金额占比</div></div></div>';
-  }
-  function matCustomIcon() {
-    return '<svg viewBox="0 0 16 16" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.1" ' +
-      'stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="4" height="4" rx=".5"/>' +
-      '<rect x="9" y="3" width="4" height="4" rx=".5"/><rect x="3" y="9" width="4" height="4" rx=".5"/>' +
-      '<rect x="9" y="9" width="4" height="4" rx=".5"/></svg>';
-  }
-  function matIcon(i) {
-    const paths = [
-      '<circle cx="5" cy="5" r="2.2"/><circle cx="11" cy="5" r="2.2"/><circle cx="5" cy="11" r="2.2"/><circle cx="11" cy="11" r="2.2"/><path d="M7 5h2M7 11h2M5 7v2M11 7v2"/>',
-      '<path d="M1.5 13.5h13"/><path d="M4 13.5V7l4-2.5L12 7v6.5"/><circle cx="6" cy="15" r="1"/><circle cx="10" cy="15" r="1"/><path d="M4 9h8"/>',
-      '<path d="M5 1.5h6v3H5z"/><path d="M3.5 4.5h9l1 10h-11z"/><path d="M6 8.5h4M6 11.5h4"/>',
-      '<path d="M3 3v10"/><path d="M3 5h4M3 8h4M3 11h4"/><circle cx="9.5" cy="5" r="1.4"/><circle cx="12" cy="8" r="1.4"/><circle cx="9.5" cy="11" r="1.4"/>'
-    ];
-    return '<svg viewBox="0 0 16 16" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1" ' +
-      'stroke-linecap="round" stroke-linejoin="round">' + paths[i % 4] + '</svg>';
-  }
-
   const LEVELS = [
     { title: '全局物资分析', key: 'all' },
     { title: '二级单位物资分析', key: 'l2' },
     { title: '三级单位物资分析', key: 'l3' }
   ];
-
-  /* ---------- 物资进场 / 小类分析：图表下钻 ---------- */
-  const DRILL = {
-    level: 0, material: '普通钢筋', org2: '', org3: '', org3Short: '', project: '',
-    sortKey: '', sortDir: 1
-  };
-  function drillHash(s) {
-    let h = 0;
-    String(s).split('').forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) >>> 0; });
-    return h;
-  }
-  function drillUnit() {
-    const u = D.material.unitOf(DRILL.material);
-    return { 'm³': '立方米', '㎡': '平方米' }[u] || u;
-  }
-  function drillLabels(level) {
-    if (level === 0) return D.orgs.slice(0, 14).map(function (o) { return o.name; });
-    if (level === 1) {
-      const subs = D.subOrgsByParent[DRILL.org2] || [];
-      return subs.slice(0, 10).map(function (s) { return s.shortName; });
-    }
-    const list = D.projects.filter(function (p) { return p.subOrg === DRILL.org3; });
-    return (list.length ? list : D.projects).slice(0, 10).map(function (p) { return p.name; });
-  }
-  function drillChartData(level) {
-    const labels = drillLabels(level);
-    const base = drillHash([DRILL.material, DRILL.org2, DRILL.org3, level].join('|'));
-    const amount = labels.map(function (x, i) {
-      return D.round(Math.max(1.2, 38.22 - i * 1.9 + ((base + i * 37) % 70) / 10), 2);
-    });
-    const qty = labels.map(function (x, i) {
-      return D.round(Math.max(3, amount[i] * 0.42 + ((base + i * 13) % 30) / 10), 2);
-    });
-    const price = labels.map(function (x, i) {
-      return D.round(3100 + ((base + i * 53) % 900), 2);
-    });
-    return { labels: labels, amount: amount, qty: qty, price: price };
-  }
-  function drillPathParts() {
-    return [DRILL.material, DRILL.org2, DRILL.org3Short || DRILL.org3, DRILL.project]
-      .filter(function (x) { return !!x; });
-  }
-  function drillTitle(level) {
-    return ['二级单位物资分析', '三级单位物资分析', '项目物资分析', '结算物料明细'][level];
-  }
-  function drillBarHtml(showExport) {
-    const parts = drillPathParts();
-    const plain = parts.join(' / ');
-    const path = parts.map(function (x) { return esc(x); }).join(' <i class="ck-drill__sep">/</i> ');
-    return '<div class="ck-drill__bar">' +
-      '<button class="dsc-btn dsc-btn--sm" data-drill-back>← 返回上一级</button>' +
-      '<span class="ck-drill__path" title="' + esc(plain) + '">' + path + '</span>' +
-      (showExport ? '<button class="dsc-btn dsc-btn--sm ck-drill__export" data-drill-export>导出</button>' : '') +
-      '</div>';
-  }
-  function drillTableRows() {
-    const unit = drillUnit();
-    const base = drillHash([DRILL.material, DRILL.org2, DRILL.org3, DRILL.project].join('|'));
-    const variants = ['采购', '中翔（三方）', '采购框架', '松晨', '中翔'];
-    const rows = Array.from({ length: 12 }, function (_, i) {
-      const amount = D.round(100 + ((base + i * 137) % 1500) / 2, 2);
-      const qty = D.round(2 + ((base + i * 71) % 3600) / 10, 2);
-      const avg = D.round(3000 + ((base + i * 43) % 900), 2);
-      return {
-        contract: DRILL.project + '-' + DRILL.material + '-' + variants[i % variants.length],
-        code: 'ZJBJ-ZGJS-2026' + String(922 + i * 17).padStart(4, '0') + '-' + String(6483 + i * 31).padStart(5, '0'),
-        date: '2026-' + String(1 + (i * 3) % 12).padStart(2, '0') + '-' + String(3 + (i * 5) % 25).padStart(2, '0'),
-        dateVal: '2026-' + String(1 + (i * 3) % 12).padStart(2, '0') + '-' + String(3 + (i * 5) % 25).padStart(2, '0'),
-        mat: DRILL.material + '牌号HRB400E公称直径' + (12 + (i % 5) * 2) + 'mm',
-        amount: D.fmtNum(amount, 2) + '万元',
-        qty: qty,
-        qtyVal: qty,
-        unit: unit,
-        avg: D.fmtNum(avg, 2) + '元/' + unit,
-        avgVal: avg
-      };
-    });
-    if (DRILL.sortKey === 'date') rows.sort(function (a, b) { return a.dateVal.localeCompare(b.dateVal) * DRILL.sortDir; });
-    if (DRILL.sortKey === 'qty') rows.sort(function (a, b) { return (a.qtyVal - b.qtyVal) * DRILL.sortDir; });
-    if (DRILL.sortKey === 'avg') rows.sort(function (a, b) { return (a.avgVal - b.avgVal) * DRILL.sortDir; });
-    return rows;
-  }
-  function drillTableBody() {
-    const rows = drillTableRows();
-    return drillBarHtml(true) +
-      '<table class="dsc-table ck-drill__table"><thead><tr>' +
-      '<th style="width:52px">序号</th><th style="width:220px">合同名称</th>' +
-      '<th style="width:200px">结算单号</th><th style="width:100px" data-drill-sort="date">结算日期 <span class="ck-drill__sort">⇅</span></th>' +
-      '<th style="width:64px">类型</th><th style="width:270px">物料名称</th>' +
-      '<th style="width:110px">金额</th><th style="width:92px" data-drill-sort="qty">数量 <span class="ck-drill__sort">⇅</span></th>' +
-      '<th style="width:78px">计量单位</th><th style="width:100px" data-drill-sort="avg">均价 <span class="ck-drill__sort">⇅</span></th>' +
-      '</tr></thead><tbody>' + rows.map(function (r, i) {
-        return '<tr><td class="is-center">' + (i + 1) + '</td>' +
-          '<td class="ck-drill__ellipsis" title="' + esc(r.contract) + '">' + esc(r.contract) + '</td>' +
-          '<td class="ck-drill__ellipsis" title="' + esc(r.code) + '">' + esc(r.code) + '</td>' +
-          '<td>' + esc(r.date) + '</td><td><span class="ck-drill__tag">收验</span></td>' +
-          '<td class="ck-drill__ellipsis" title="' + esc(r.mat) + '">' + esc(r.mat) + '</td>' +
-          '<td class="is-num">' + esc(r.amount) + '</td><td class="is-num">' + D.fmtNum(r.qty, 2) + '</td>' +
-          '<td>' + esc(r.unit) + '</td><td class="is-num">' + esc(r.avg) + '</td></tr>';
-      }).join('') + '</tbody></table>' +
-      '<div class="ck-drill__page"><span>共 12 条明细</span>' +
-      '<span class="ck-drill__pager"><button type="button" disabled>‹</button><b>1</b><button type="button">›</button></span>' +
-      '<span>15 条/页</span></div>';
-  }
-  function exportDrillTable() {
-    const rows = [['序号', '合同名称', '结算单号', '结算日期', '类型', '物料名称', '金额', '数量', '计量单位', '均价']];
-    drillTableRows().forEach(function (r, i) {
-      rows.push([i + 1, r.contract, r.code, r.date, '收验', r.mat, r.amount, r.qty, r.unit, r.avg]);
-    });
-    D.toast(D.downloadCSV('结算物料明细.csv', rows) ? '已导出结算物料明细' : '导出任务已提交');
-  }
-  function drillChartBody() {
-    return drillBarHtml(false) +
-      '<div class="dsc-chart ck-drill__chart" id="drillChart"></div>' +
-      '<div class="ck-drill__legend">' +
-      '<span><i style="background:' + MAT_SERIES.amount + '"></i>金额</span>' +
-      '<span><i style="background:' + MAT_SERIES.qty + '"></i>数量</span>' +
-      '<span><i class="ck-drill__line"></i>均价</span></div>';
-  }
-  function drillBodyClick(e) {
-    if (e.target.closest('[data-drill-back]')) {
-      if (DRILL.level === 0) { D.closeModal(); return; }
-      if (DRILL.level === 3) { DRILL.project = ''; DRILL.level = 2; }
-      else if (DRILL.level === 2) { DRILL.org3 = ''; DRILL.org3Short = ''; DRILL.level = 1; }
-      else { DRILL.org2 = ''; DRILL.level = 0; }
-      drillModal(); return;
-    }
-    if (e.target.closest('[data-drill-export]')) {
-      exportDrillTable(); return;
-    }
-    const sort = e.target.closest('[data-drill-sort]');
-    if (sort) {
-      const k = sort.getAttribute('data-drill-sort');
-      if (DRILL.sortKey === k) DRILL.sortDir = -DRILL.sortDir;
-      else { DRILL.sortKey = k; DRILL.sortDir = 1; }
-      drillModal(); return;
-    }
-    const hit = e.target.closest('[data-combo-index]');
-    if (!hit || DRILL.level >= 3) return;
-    const i = +hit.getAttribute('data-combo-index');
-    const labels = drillLabels(DRILL.level);
-    if (!labels[i]) return;
-    if (DRILL.level === 0) {
-      DRILL.org2 = labels[i]; DRILL.org3 = ''; DRILL.org3Short = ''; DRILL.project = '';
-      DRILL.level = 1;
-    } else if (DRILL.level === 1) {
-      const sub = (D.subOrgsByParent[DRILL.org2] || [])[i];
-      if (!sub) return;
-      DRILL.org3 = sub.name; DRILL.org3Short = sub.shortName; DRILL.project = '';
-      DRILL.level = 2;
-    } else {
-      DRILL.project = labels[i]; DRILL.level = 3;
-    }
-    drillModal();
-  }
-  function drillModal() {
-    const level = DRILL.level;
-    D.modal({
-      title: drillTitle(level), width: 1500,
-      body: level === 3 ? drillTableBody() : drillChartBody(),
-      buttons: []
-    });
-    const body = document.getElementById('modalBody');
-    if (body) body.onclick = drillBodyClick;
-    if (level < 3) {
-      const el = document.getElementById('drillChart');
-      if (!el) return;
-      const d = drillChartData(level);
-      D.comboChart(el, {
-        categories: d.labels,
-        series: [
-          { name: '金额', data: d.amount, type: 'bar', color: MAT_SERIES.amount, color2: MAT_SERIES.amount, unit: '亿元' },
-          { name: '数量', data: d.qty, type: 'bar', axis: 'right', color: MAT_SERIES.qty, color2: MAT_SERIES.qty2, unit: '万' + drillUnit() },
-          { name: '均价', data: d.price, type: 'line', color: '#D0021B' }
-        ]
-      }, {
-        height: 430, rotateX: level === 2 ? 30 : 0, yDigits: 0, yUnit: '亿元', y2Unit: '万',
-        yTitle: '金额（元）', y2Title: '数量', lineBandTop: 0.55, lineBandBottom: 0.22,
-        padB: level === 2 ? 88 : 46, padR: 54,
-        lineLabelUnit: '元/' + drillUnit(), lineLabelDigits: 2, clickable: true
-      });
-    }
-  }
-  function openMaterialDrill(material) {
-    DRILL.level = 0; DRILL.material = material || '普通钢筋';
-    DRILL.org2 = ''; DRILL.org3 = ''; DRILL.org3Short = ''; DRILL.project = '';
-    DRILL.sortKey = ''; DRILL.sortDir = 1;
-    drillModal();
-  }
-  /* 物资小类分析三级单位图：直接从项目级开始，只下钻项目 → 结算明细两级 */
-  function openProjectDrill(sub) {
-    DRILL.level = 2;
-    DRILL.material = '普通钢筋';
-    DRILL.org2 = (CS.matLink && CS.matLink.org2) || (sub && sub.parent) || '';
-    DRILL.org3 = sub ? sub.name : '';
-    DRILL.org3Short = sub ? sub.shortName : '';
-    DRILL.project = '';
-    DRILL.sortKey = ''; DRILL.sortDir = 1;
-    drillModal();
-  }
-
-  /* ---------- 采购榜单 ---------- */
-  const BOARD = [
-    { key: 'project', name: '项目履约情况', col: '项目名称' },
-    { key: 'supplier', name: '供应商履约情况', col: '供应商名称' },
-    { key: 'material', name: '物料品类采购金额', col: '物料小类' }
-  ];
-  const BOARD_NAMES = {};
-
-  /* 三个榜单各补足 100 条演示数据：前段保留项目 / 分供商 / 物料真实名称，
-     后段按城市 + 业态、城市 + 供应商类型、物料 + 规格扩展，保证 TOP 调整有足够行可展示。 */
-  function boardNames(kind) {
-    if (BOARD_NAMES[kind]) return BOARD_NAMES[kind];
-    const seen = {};
-    const push = function (arr, n) { if (n && !seen[n] && arr.length < 100) { seen[n] = 1; arr.push(n); } };
-    const names = [];
-    if (kind === 'project') {
-      D.projects.forEach(function (p) { push(names, p.name); });
-      const places = ['济南', '青岛', '上海', '南京', '杭州', '合肥', '武汉', '长沙', '成都', '重庆',
-        '西安', '广州', '深圳', '北京', '天津', '郑州', '南昌', '昆明', '贵阳', '南宁',
-        '海口', '厦门', '苏州', '宁波', '温州', '沈阳', '大连', '长春', '哈尔滨', '兰州',
-        '西宁', '银川', '乌鲁木齐', '太原', '石家庄', '呼和浩特'];
-      const themes = ['城市更新', '产业园区', '市政道路', '轨道交通', '医疗卫生', '教育配套',
-        '安置房', '净水厂', '科创中心', '物流基地'];
-      for (let i = 0; names.length < 100 && i < 1000; i++) {
-        push(names, places[i % places.length] + themes[Math.floor(i / places.length) % themes.length] + '项目');
-      }
-    } else if (kind === 'supplier') {
-      D.suppliers.forEach(function (s) { push(names, s.name); });
-      const cities = ['济南', '青岛', '上海', '南京', '杭州', '合肥', '武汉', '长沙', '成都', '重庆',
-        '西安', '广州', '深圳', '北京', '天津', '郑州', '南昌', '昆明', '贵阳', '南宁',
-        '海口', '厦门', '苏州', '宁波', '温州', '沈阳', '大连', '长春', '哈尔滨', '兰州'];
-      const kinds = ['建设工程', '供应链管理', '贸易', '材料科技', '劳务', '装饰工程'];
-      for (let i = 0; names.length < 100 && i < 1000; i++) {
-        push(names, cities[i % cities.length] + kinds[Math.floor(i / cities.length) % kinds.length] + '有限公司');
-      }
-    } else {
-      D.material.small.forEach(function (m) { push(names, m); });
-      const specs = ['HRB400E', 'C30', 'P.O42.5', 'YJV-4×25', 'Q235B', 'Φ8', 'Φ10', 'Ⅰ级'];
-      for (let i = 0; names.length < 100 && i < 1000; i++) {
-        push(names, D.material.small[i % D.material.small.length] + '（' + specs[Math.floor(i / D.material.small.length) % specs.length] + '）');
-      }
-    }
-    BOARD_NAMES[kind] = names.slice(0, 100);
-    return BOARD_NAMES[kind];
-  }
-
-  function boardRows(kind) {
-    return boardNames(kind).map(function (n, i) {
-      return { name: n, value: D.round(27.84 - i * 0.18, 2) };
-    });
-  }
-
-  function boardJump(kind, name) {
-    const range = D.defaultRange;
-    if (kind === 'project') {
-      D.nav('report', { ds: 'material', view: 'detail', project: name, start: range[0], end: range[1] });
-    } else if (kind === 'supplier') {
-      D.nav('report', { ds: 'supplier', tab: 'cooperation', name: name, start: range[0], end: range[1] });
-    }
-  }
-
-  function boardTop(kind) {
-    const n = +((CS.boardTops || {})[kind]) || 10;
-    return Math.max(1, Math.min(100, Math.round(n)));
-  }
-  function boardColumns() {
-    return BOARD.map(function (b) {
-      const top = boardTop(b.key);
-      return '<div class="ck-board__col" data-board-kind="' + b.key + '">' +
-        '<div class="ck-board__title"><span>' + esc(b.name) + '</span>' +
-        '<label class="ck-board__top">TOP <input type="number" min="1" max="100" step="1" ' +
-        'value="' + top + '" data-board-top="' + b.key + '" aria-label="' + esc(b.name) + ' TOP 条数"/></label></div>' +
-        '<table class="ck-table ck-table--board"><thead><tr>' +
-        '<th style="width:56px">排序</th><th>' + esc(b.col) + '</th><th class="is-num">采购金额（亿元）</th>' +
-        '</tr></thead><tbody>' +
-        boardRows(b.key).slice(0, top).map(function (r, i) {
-          const jump = b.key === 'project' || b.key === 'supplier';
-          const name = jump
-            ? '<span class="ck-board__link" role="link" data-board-jump="' + b.key + '" data-board-name="' +
-              esc(r.name) + '" aria-label="查看' + esc(r.name) + '的' +
-              (b.key === 'project' ? '物资明细' : '分供商合作分析') + '">' + esc(r.name) + '</span>'
-            : esc(r.name);
-          return '<tr><td class="is-center">' + medal(i) + '</td>' +
-            '<td class="ck-table__name" title="' + esc(r.name) + '">' + name + '</td>' +
-            '<td class="is-num">' + D.fmtNum(r.value, 2) + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
-    }).join('');
-  }
 
   function boardSection() {
     return section('采购榜单',

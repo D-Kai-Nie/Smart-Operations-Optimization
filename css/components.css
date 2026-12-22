@@ -195,7 +195,6 @@ select.dsc-field {
 .dsc-kpi__foot { display: flex; align-items: center; gap: var(--sp-sm); margin-top: 4px; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
 .dsc-kpi__value--danger { color: var(--color-danger); }
 
-.dsc-metric { background: var(--color-white); padding: var(--sp-md) var(--sp-lg); }
 .dsc-metric__label { font-size: var(--fs-13); color: var(--color-text-secondary); margin-bottom: 4px; }
 
 /* 可点击统计条 */
@@ -474,6 +473,7 @@ select.dsc-field {
   display: flex; align-items: center; gap: var(--sp-md); margin-bottom: var(--sp-md); font-size: var(--fs-13);
 }
 .dsc-column-dialog__tools a { color: var(--color-primary); cursor: pointer; }
+.dsc-column-dialog__tools .cd-search { width: 180px; height: 28px; flex: 0 0 auto; }
 .dsc-column-dialog__tools a:hover { text-decoration: underline; }
 .dsc-column-dialog__list {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -514,7 +514,6 @@ select.dsc-field {
 }
 .dsc-note--info { background: var(--color-primary-bg); color: #0050B3; border: 1px solid #BAE0FF; }
 .dsc-note--warn { background: var(--color-warning-bg); color: #AD4E00; border: 1px solid #FFD591; }
-.dsc-note--danger { background: var(--color-danger-bg); color: #A8071A; border: 1px solid #FFA39E; }
 
 .dsc-badge {
   display: inline-flex; align-items: center; height: 18px; padding: 0 6px;
@@ -590,8 +589,8 @@ select.dsc-field {
    长滚动看板区块（F2 局驾驶舱 / F3 项目驾驶舱）
    Axure 实测：区块标题 20px；子标题 16px；指标 label 14px / value 25px
    ============================================================ */
-.cockpit-section, .project-cockpit-section { margin-bottom: var(--sp-xxl); }
-.cockpit-section:last-child, .project-cockpit-section:last-child { margin-bottom: 0; }
+.project-cockpit-section { margin-bottom: var(--sp-xxl); }
+.project-cockpit-section:last-child { margin-bottom: 0; }
 
 .dsc-section-head {
   display: flex; align-items: center; gap: var(--sp-md);
@@ -840,7 +839,6 @@ select.dsc-field {
 .dsc-tabs__item:focus-visible,
 .ck-link--adv:focus-visible,
 .dsc-colgear:focus-visible,
-.scr-seg__item:focus-visible,
 .scr-suptab:focus-visible,
 .dsc-kpi--clickable:focus-visible,
 .ck-metriccard:focus-visible,

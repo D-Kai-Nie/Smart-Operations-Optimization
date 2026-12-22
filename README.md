@@ -40,14 +40,28 @@ prototype/
 │   └── screen-alt.css         数据大屏（备用方案）复用原方案片段的布局重排
 └── js/
     ├── data.js                组织 / 项目 / 物料 / 分供商 / 指标 / 明细行 mock 数据（确定性伪随机）
+    ├── metrics-meta.js        数据快照 / 指标口径字典 / 图表语义色 token（自 data.js 拆出）
+    ├── data-rows.js           明细行生成器（合同 / 结算 / 资产 / 分供商 / 资源，自 data.js 拆出）
+    ├── data-rows-material.js  项目驾驶舱物资生命周期 / 调拨 / 结算价明细生成器（自 data-rows.js 拆出）
     ├── china-map.js           中国省级地图 SVG path（由 DataV GeoJSON 简化内联，零依赖）
-    ├── charts.js              纯 SVG 图表库（折线 / 柱状 / 条形 / 环形 / 漏斗 / 地图 / 大屏折线）
-    ├── ui.js                  表格 / 筛选 / 多选下拉 / 分页 / 列配置 / 弹窗 / 气泡 / 轮播 / 时间轴
+    ├── chart-core.js          纯 SVG 图表基础工具（格式化 / 刻度 / 提示 / autoRedraw / 公共绘制底座 / 配色，自 charts.js 拆出）
+    ├── charts.js              纯 SVG 图表绘制（折线 / 柱状 / 组合 / 迷你趋势，复用 chart-core 的 D.__chartKit）
+    ├── chart-map.js           中国地图图表（热力 / 焦点光晕 / 省名避让 / 读屏数据表，自 charts.js 拆出）
+    ├── chart-basic.js         基础图（环状图 / 漏斗 / 饼图 / 小环图，自 charts.js 拆出）
+    ├── ui.js                  表格 / 筛选 / 多选下拉 / 通用事件委托 / 页面生命周期
+    ├── ui-pickers.js          区域树多选 / 组织联想 / 组织树多选（自 ui.js 拆出）
+    ├── ui-overlays.js         列设置 / 分页 / 弹窗 / Toast / CSV / 指标气泡（自 ui.js 拆出）
     ├── metric-cols.js        指标明细列表的动态字段（Axure 各指标「设置列」逐状态导出）
+    ├── a11y.js                键盘可达性（tabindex / role 补齐、Enter/Space 激活、图表热区方向键，自 app.js 拆出）
+    ├── app-sidebar.js         侧边栏菜单（F1–F8 菜单定义 / 侧栏渲染 / 搜索过滤 / 分组展开绑定，自 app.js 拆出）
     ├── app.js                 模块导航（F1–F8 + 「采购管理」二级菜单）、URL 深链接路由、组织权限 R1–R3
     ├── view-screen.js         F1 数据大屏（共享面板片段 `D.screenUI` + 原方案交互）
     ├── view-screen-alt.js     数据大屏（备用方案：复用 `D.screenUI` 按草图重排四等分栅格）
     ├── view-cockpit-shared.js 驾驶舱 / 看板共用 UI 片段（区块 / 指标卡 / 筛选底栏）
+    ├── cockpit-metrics.js     F2 局驾驶舱采购金额 / 采购规模核心指标口径（纯数据，自 view-cockpit-overview.js 拆出）
+    ├── cockpit-material-cards.js F2 主材卡片数据 / 自定义主材 / 图标渲染（自 view-cockpit-overview.js 拆出）
+    ├── cockpit-board.js       F2 采购榜单 100 条名称扩展 / 行数据 / TOP 口径 / 列渲染（自 view-cockpit-overview.js 拆出）
+    ├── cockpit-drill.js       F2 物资进场 / 小类分析下钻（图表 / 结算明细 / 三级联动，自 view-cockpit-overview.js 拆出）
     ├── view-cockpit.js        共享筛选 / 指标明细表 helper + 通用交互
     ├── view-cockpit-overview.js F2 局驾驶舱（采购金额 / 采购物资 / 采购榜单）
     ├── view-purchase-board.js 采购管理看板
@@ -62,6 +76,12 @@ prototype/
     ├── view-project-material.js F3 物资页签（计划 / 验收 / 使用 / 结算）
     ├── view-project-supplier.js F3 分供商页签（KPI / 排名 / 履约质量）
     ├── view-project-asset.js  F3 资产页签（台账 / 周转 + 调拨 / 处置）
+    ├── report-filter.js        报表查询条件过滤（字段别名 / 数值区间 / 值域兼容，自 view-report.js 拆出的纯函数）
+    ├── report-metrics.js       报表总览指标口径与纯计算（金额格式化 / 拆分合并 / 比率拆分，自 view-report.js 拆出）
+    ├── report-aggregate.js     报表聚合口径纯函数（加权均值 / 平均 / 资源 / 分供商 / 资产汇总，自 view-report.js 拆出）
+    ├── report-table.js         报表表格片段 / 排序分页纯函数（筛选回填 / 资产详情 / 可排序列 / 行排序 / 行号 / 表卡外壳，自 view-report.js 拆出）
+    ├── project-metrics.js      项目驾驶舱纯计算（采购金额构成 / 核心指标 / 物料小类聚合，自 view-project.js 拆出）
+    ├── project-filter.js       项目驾驶舱筛选字段匹配（标签 → 行字段别名 / 树形物料 / 日期区间 / 模糊匹配，自 view-project.js 拆出）
     ├── view-report-config.js  F4~F7 报表列定义 / 默认列 / 筛选字段
     ├── view-report.js         F4~F7 物资 / 采购 / 分供商 / 资产数据报表渲染与交互
     └── view-compliance.js     F8 合规分析看板
@@ -87,6 +107,81 @@ prototype/
 | F7 | 资产数据报表 | `report&ds=asset` | 两个页签：**资产统计报表**（最小颗粒度 = 项目，按项目汇总资产总额 / 总数 / 在用 / 闲置 / 维保 / 报废 / 购置 / 处置 / 调拨摊销折旧 9 个统计字段，含全量合计）与 **资产明细表**（最小颗粒度 = 资产编码，列序为资产编码 → 资产名称 → 数量 → 二三级单位 → 项目 → 业务办理字段；数量字段单位随资产不同（台/套/间/个/项/批/米/平方米/立方米/张），数字后直接带单位；资产属性 固定/非固定、来源类型 采购/调拨、验收单 GZYS/FGZYS、资产盘点 ZCPD（可多值，最多显示 3 项 + 省略号气泡）、调拨单 ZCDB、保管人；三类单据编号均为超链接样式，点击提示「详情页」（原型不设计详情页）；已移除批次编码、来源单位 / 原资产编码 / 实施单位 / 验收时间 / 盘点完成时间 / 调拨类型 / 调拨完成时间；两个页签均可设置列，明细表列设置弹窗名为「列设置 · 资产明细表」）。页头不再显示解释性副标题。资产编码规则 `PC-YYYYMMDD-########`。首屏筛选 **日期 / 二级单位 / 三级单位 / 项目**，项目属性条件收在「展开」；**统计报表不含资产类别条件**，明细表的「资产类别」筛选与看板共用 11 类字典（`D.ASSET_CATEGORIES`），并新增「资产盘点」「保管人」条件，查询真过滤；资产编码打开资产详情；面包屑父级与侧栏一致。菜单归属「资产管理 › 资产数据报表」 |
 | F8 | 合规分析看板 | `compliance` | 5 页签 + 正常/异常环状图 + 异常数穿透；招标合规页签另含 招标时效分布 / 超额招标单位排行（二级·三级切换）/ **投标定标情况**（漏斗 + 4 KPI + 明细表） |
 
+## 指标口径与数据说明（P0）
+
+- **数据快照**：统一取自 `D.dataSnapshot`（`asOf: 2026-09-15`，`updatedAt: 2026-09-15 08:00`，标注「演示数据」）。面包屑右侧固定显示「数据截至 2026-09-15 · 演示数据」，大屏标题带同样展示快照日期；大屏时钟为系统实时时间，不代表数据刷新时间。正式系统需从接口刷新并展示实际更新时间。
+- **指标字典**：`D.metricDict` 为跨页复用指标的单一数据源；大屏采购规模 / 实时动态 / 资源规模卡片直接引用字典值，卡片 `title` 提供口径、来源与快照提示。
+
+| 指标 | 数值 / 单位 | 展示位置 | 口径与来源 | 备注 |
+|---|---|---|---|---|
+| 采购总次数 | 126,635 次 | 大屏采购规模 | 统计期发起的采购 / 招标总次数；采购管理系统 | 演示值 |
+| 采购签约份数 | 273,423 份 | 大屏采购规模 | 统计期签订的采购合同份数；采购合同系统 | 演示值 |
+| 采购总金额 | 932.62 亿元 | 大屏采购规模 | 累计采购总金额（演示口径，与本年度 / 上年度总采购额非简单相加关系）；采购管理系统 | 保留两位小数 |
+| 用户总数 | 62,141 人 | 大屏采购规模 | 平台已开通账号的系统用户总数，不含分供商外部账号，**非分供商数量**；平台用户中心 | 与在库分供商 61,854 家为不同口径 |
+| 本月活跃用户 | 38,527 人 | 备用大屏实时动态 | 用户总数 × 62%（演示月活系数，`D.metricDict.monthActiveUsers.ratio`）；平台用户中心 | 仅备用方案展示，示意口径 |
+| 在库分供商数量 | 61,854 家 | 局驾驶舱 / 资源管理看板 | 截至统计时点在库状态的分供商数量（全系统口径）；采购管理系统分供商模块 | 两处统一引用 `inStockSuppliers` |
+| 资源规模分类样本 | 8,562 家 | 大屏资源规模 | 10 个分供商分类的演示样本合计，用于展示分类结构；**不等同于全系统在库分供商 61,854 家** | 界面标「样本分供商数」并带口径提示 |
+| 本月发起采购 / 签订合同 / 下发订单 | 2,283 次 / 4,019 份 / 5,326 笔 | 大屏实时动态 | 本月发起采购批次、签订合同份数、下发订单笔数；采购 / 合同 / 订单系统 | 演示值 |
+
+- **示意数据与待确认口径清单**（验收前需业务确认）：
+  - 资源管理看板：二级单位图仅展示前 10 个、数量为示意样本（占比仍按全局 61,854 计算）；履约额阈值曲线为示意样本曲线；
+  - 资产管理看板：11 类资产分类金额按示意占比拆分（合计 = 全局项目资产合计金额）；
+  - 项目驾驶舱：物料小类计划等数据含 Axure 示例口径；
+  - 待确认指标：Q-07（物资设备采购效益额）、Q-08（周转材料周转次数 / 资产闲置率等）、Q-09（不良行为判定标准）等，相关指标气泡已标注「待确认」。
+- **双大屏定位**：`screen`（大屏）为对外展示主版本；`screen-alt`（大屏（备用方案））为同源面板复刻的按草图重排备用布局（演示）。两者共用数据字典与大部分面板，但备用方案额外展示「本月活跃用户」卡、采用 5 类主材逐张切换与 4 卡指标田字布局；对外演示时以本说明为准。
+
+## P1 体验与无障碍优化
+
+- **术语与单位统一**：指标名统一为「平均采购时效」（采购管理看板指标卡、项目采购过程阶段、动态指标列），与区块名「采购时效」区分；资源规模样本标题改为「样本分供商数」，统一业务对象称呼为「分供商」；单位统一为 次 / 份 / 笔 / 人 / 家 / 亿元 / 天 / %。
+- **公共大屏演示体验**：
+  - 地图新增热力色阶图例（低 → 高，颜色越深采购额越高）；
+  - 标题带新增「暂停轮播 / 继续轮播」按钮（`aria-pressed`，同时控制跑马灯、动态条、省份焦点轮跳、分供商轮播与主材切换）；默认始终播放，仅手动点击暂停，不按系统偏好自动暂停（避免预览环境动态全部丢失）；
+  - 新增深链接参数 `present=1`（或 `screenmode=1`）可直接进入大屏模式，Esc 仍可退出。
+- **无障碍与键盘可达性**：
+  - 弹窗补充 `role="dialog"` / `aria-modal="true"` / `aria-labelledby`，打开后聚焦弹窗、Tab 焦点陷阱、Esc 关闭，关闭后焦点还原到触发按钮；
+  - Toast 容器补充 `role="status"` / `aria-live="polite"`；
+  - 侧栏菜单项、分组展开按钮、组织视角切换、大屏模式、回到顶部、弹窗关闭按钮均可键盘聚焦并通过 Enter / Space 触发，分组/下拉同步 `aria-expanded`，当前项标记 `aria-current="page"`，禁用顶栏模块标记 `aria-disabled="true"`；
+  - 补充 `:focus-visible` 焦点环；所有表格表头统一补齐 `scope="col"` / `scope="colgroup"`；地图与资源规模柱图 SVG 增加 `role="img"` 与 `aria-label`。
+- **交互反馈与状态一致性**：
+  - 顶栏搜索框占位改为「搜索菜单」，无匹配时在侧栏显示「未找到匹配菜单」；
+  - 列设置持久化到 `localStorage`（键 `dsc.colStore.v1`，隐私模式自动回退会话内保持），提示改为「已保存，刷新后保持」；
+  - 导出反馈统一：局驾驶舱为真实 CSV 下载；项目驾驶舱 / 资源 / 资产 / 合规等无前端数据导出的按钮统一提示「原型演示：导出任务已模拟提交（正式系统由后端异步生成）」，与真实下载行为区分。
+
+## P2 与后续优化落地
+
+- **URL 状态**：`project` 页签写入 `D.route.params.pjtab` 并用 `history.replaceState` 同步地址栏（`?page=project&pjtab=material`），切换项目时保留当前页签；`report` 的 `view` 继续保持同样机制。
+- **交互无障碍深化**：组织视角下拉支持 `ArrowUp / ArrowDown / Home / End / Esc` 键盘导航，Esc 关闭并还焦；弹窗焦点陷阱、Toast `aria-live`、侧栏 / 顶栏按钮键盘操作保持有效。
+- **工程清理**：移除已废弃的 `.scr-seg` 分段控件样式 / focus 规则；同步过期的术语注释（平均招采时效 → 平均采购时效）。
+- **验证增强**：通用断言新增「指标口径字典内部一致」逐页校验（23 场景均验证月活派生、在库分供商与样本区分）；项目页签 URL 同步、组织下拉键盘导航、弹窗 Esc 还焦新增专项断言；布局体检新增 **1360×768 / 1536×864 / 2560×1440** 场景（`LAYOUT_EXTRA`，仅大屏两套页面），总布局体检增至 **42 项**。
+- **图表读屏数据表**：`barChart` 与 `mapChart` 追加视觉隐藏（`.u-sr-only`）的 `<table>` 数据等价物（caption + scope 表头 + 数据行），与 `role="img"` / `aria-label` 共同提供无障碍文本；`D.theme` 与 CSS `--scr-yellow` 收敛大屏高亮 / 青色 token。
+- **列设置字段搜索**：常规与分组列设置弹窗顶部新增「搜索字段」输入框，实时过滤字段并隐藏空分组，清空后恢复完整列表；保留全选 / 清空 / 拖拽排序 / 恢复默认 / 本地持久化。
+
+### P0 工程与性能优化（已落地）
+
+- **地图焦点重绘与 ResizeObserver 解耦**：`D.mapChart` 为每个容器只创建一次 `__mapCtl` 控制器与 `ResizeObserver`；焦点轮跳（2 秒）只更新数据/焦点并重绘 SVG，不再每次重建观察器。
+- **统一页面级生命周期**：`ui.js` 新增 `D.onLeave / D.runLeaveCleanups / D.setPageInterval / D.setPageTimeout`；`D.render` 统一释放上一页登记的定时器、`ResizeObserver` 与待执行 timeout；大屏地图焦点、时钟、分供商轮播与备用方案主材切换均接入；`charts.js autoRedraw` 每个图表元素只登记一次清理。
+- **模块拆分（接口与脚本顺序兼容）**：
+  - `ui.js`（约 1360 行）拆出 `ui-pickers.js`（区域树多选 / 组织联想 / 组织树多选，约 547 行）与 `ui-overlays.js`（列设置 / 分页 / 弹窗 / Toast / CSV / 指标气泡，约 460 行），`ui.js` 保留表格 / 筛选 / 多选 / 生命周期（约 389 行）；
+  - `data.js` 拆出 `metrics-meta.js`（`D.dataSnapshot` / `D.theme` / `D.metricDict`），`data.js` 保持原有数据生成与聚合接口；
+  - `app.js` 拆出 `a11y.js`（键盘可达性：可交互元素补 tabindex / role、Enter/Space 激活、图表热区方向键，约 70 行）与 `app-sidebar.js`（F1–F8 菜单定义 / 侧栏渲染 / 搜索过滤 / 分组展开绑定，约 174 行），`app.js` 保留导航 / 路由 / 权限 / 渲染 / 性能基线（约 394 行）；
+  - `charts.js` 拆出 `chart-core.js`（格式化 / 刻度 / 提示 / autoRedraw / 公共绘制底座 / 配色，约 279 行）、`chart-map.js`（中国地图图表）与 `chart-basic.js`（环状图 / 漏斗 / 饼图 / 小环图），通过内部 `D.__chartKit` 复用坐标 / 格式化 / SVG / autoRedraw 工具；`charts.js` 保留折线 / 柱状 / 组合 / 迷你面积图（约 452 行）；`D.mapChart`、`D.donutChart` 等接口不变；
+  - `data.js` 再拆出 `data-rows.js`（合同 / 结算 / 资产 / 分供商 / 资源明细行生成器）与 `data-rows-material.js`（项目驾驶舱物资生命周期 / 调拨 / 结算价生成器），通过 `D.__dataKit` 复用随机 / 取整工具，`D.genContractRows` 等接口不变；
+  - `view-cockpit-overview.js` 拆出纯数据 `cockpit-metrics.js`（年度 / 目标 / 降本 / 结算构成 / BIG_KPI 口径）、`cockpit-material-cards.js`（主材卡片 / 自定义主材 / 备用大屏主材卡片 / 图标渲染，约 110 行）、`cockpit-board.js`（采购榜单 100 条名称扩展 / 行数据 / TOP 口径 / 列渲染，约 105 行）与 `cockpit-drill.js`（物资进场 / 小类分析下钻图表、结算明细、三级联动，约 219 行），分别通过 `D.cockpitMetrics`、`D.cockpitMaterialCards`、`D.cockpitBoard`、`D.cockpitDrill` 供视图与单测共用（`view-cockpit-overview.js` 约 483 行）；
+  - `view-report.js` 拆出纯函数 `report-filter.js`（`COND_ALIAS / NUMERIC_FILTERS / VALUE_ALIAS / applyConds`）、`report-metrics.js`（`fmtAmt / fmtPct / splitMetrics / mergeMatMetrics / mergePurMetrics / meanMetrics / splitRatios`）、`report-aggregate.js`（`wr / avg / aggregateResourceRows / aggregateSupplierRows / aggregateAssetRows`）与 `report-table.js`（筛选条件回填、资产详情片段、可排序列、行排序、行号、表卡外壳，约 79 行），分别通过 `D.reportFilter` / `D.reportMetrics` / `D.reportAggregate` / `D.reportTable` 供报表与单测共用（`view-report.js` 约 856 行）；
+  - `view-project.js` 拆出纯计算 `project-metrics.js`（采购金额五类构成、项目 6 项核心指标、物料小类聚合 `pjAggTop`，通过 `D.projectMetrics`）与 `project-filter.js`（筛选标签到行字段别名、树形物料分类、日期区间、模糊匹配，通过 `D.projectFilter`，约 94 行），供项目视图与单测共用（`view-project.js` 约 906 行）；
+- 新增断言：生命周期清理器已登记；同一地图容器多次调用 `mapChart` 复用同一 `ResizeObserver` 与 paint 函数。
+- **布局指纹基线**：`_verify/layout_baseline.json` 固化 42 项布局体检的稳定结构 / 尺寸指标（顶栏 / 侧栏 / 面包屑 / 容器高度 / 卡片 / 图表 / 表格 / 页签 / 溢出计数等），`layout_report.py` 默认逐项比对基线并输出差异；新增场景或有意调整布局时用 `LAYOUT_BASELINE_UPDATE=1` 更新基线。
+- **静态样式清理**：移除全局扫描确认未引用且非动态拼接的 `.u-hidden`、独立 `.dsc-metric` 规则与 `.dsc-note--danger`；将已废弃 `.cockpit-section` 的合并选择器收敛为仍在使用的 `.project-cockpit-section`；`dsc-badge--*` / `dsc-sort-*` 等动态拼接类保留。另清理 12 个无引用 CSS 自定义属性（`--brand-blue*` / `--color-primary-active` / `--color-primary-dark` / `--shadow-sm` / `--scr-bg-0` / `--scr-glow` / `--scr-border` / `--scr-accent` / `--scr-blue*` / `--scr-green`），全站 CSS 自定义属性均被引用。
+- **纯函数单元测试**：`_verify/unit.test.js`（bun 直接运行，44 条）覆盖指标字典一致性、数据快照、聚合汇总、省份采购额分布、axisTicks 刻度与数字格式化、基础数据完整性，拆分后 `chart-map` / `chart-basic` / `data-rows` 导出，明细行生成器确定性与全部生成器无异常可调用、cockpit-metrics 指标派生、report-filter 条件过滤（别名 / 数值区间 / 日期 / 值域正则）、report-metrics 指标拆分 / 合并 / 比率闭合、project-metrics 金额构成守恒 / 指标确定性 / 聚合排序、data-rows-material 物资生命周期生成器确定性、chart-core 公共底座工具（splitSeries / seriesExtent / gradientCache / chartUid）、report-aggregate 加权均值 / 资源 / 分供商 / 资产汇总、cockpit-material-cards 主材卡片数据 / 自定义主材 / 图标、cockpit-board 榜单名称去重 / 行数据 / TOP 口径 / 列渲染、cockpit-drill 下钻图表 / 明细数据确定性与字段、report-aggregate 空集合边界安全、project-filter 字段别名 / 近似匹配 / 树形物料 / 日期区间过滤、report-table 排序 / 行号 / 筛选回填 / 资产详情。
+- **性能基线**：`D.render` 记录每次渲染耗时到 `D.perf.last` / `D.perf.renders`（最多保留 50 条，`D.perf.budgetMs` 预算 3000ms）并写入 `performance.mark`，`D.perfSummary()` 输出总/分页面均值、最大值、最近耗时、预算内计数（`overBudget` / `withinBudget`，内部调试用，不渲染页面）；通用断言校验渲染耗时 < 3000ms、摘要计数与明细一致、分页面峰值不超预算且预算内；同时通过 `D.__life` 与通用离页清理断言校验页面定时器 / 观察器离页后全部释放。
+
+**后续建议（未在本轮实施）**：
+1. 将各看板关键筛选 / 排序 / 分页完整同步到 URL，并提供“当前生效筛选”汇总条；
+2. 图表增加“查看数据表”或可折叠文本摘要（不仅依赖 aria-label）；
+3. 分拆 `view-report.js` / `view-project.js` / `ui.js` / `charts.js` / `data.js` 等千行模块，集中颜色 / 字号设计 token；
+4. 增补 1366×768 / 1536×864 / 2560×1440 / 125% 缩放截图回归与自动化 axe / 键盘流水线；
+5. 业务确认 Q-07 / Q-08 / Q-09 口径，逐步用正式接口替换示意数据与模拟导出；正式交付时确认是否隐藏备用大屏入口。
+
 ## 深链接参数
 
 | 参数 | 说明 | 示例 |
@@ -97,6 +192,8 @@ prototype/
 | `view` | 采购 / 物资报表页签：`overview`（局级总览，默认）/ `detail`（明细）；页签在页内切换，URL 同步但不重载 | `?page=report&ds=material&view=detail` |
 | `project` | 项目驾驶舱锁定项目名称 | `?page=project&project=山海境小区项目施工总承包` |
 | `pcode` | 同上，按项目编码定位 | `?page=project&pcode=…` |
+| `pjtab` | 项目驾驶舱页签：`purchase` / `material` / `supplier` / `asset`，切换时同步到 URL | `?page=project&pjtab=material` |
+| `present` | `1` 时直接进入大屏模式（隐藏侧栏 / 面包屑，Esc 退出）；`screenmode=1` 等效 | `?page=screen&present=1` |
 
 ## 演示路径建议
 
@@ -139,9 +236,11 @@ prototype/
 bash ../_verify/run_tests.sh
 ```
 
-流水线包含：JS 语法检查（bun）→ **23 个**页面/权限场景、**2659 条**交互断言（无头 Edge；核心 `itest.js` + 10 个 `itest-page-*.js` 页面模块）→ **18 个**场景 × **1680 / 1360 两档**布局体检（横向溢出 / **纵向越界** / 空卡片 / 组件计数；F3 的 4 个页签各自体检，`?page=project&pjtab=material`）。
+流水线包含：JS 语法检查（bun）→ **纯函数单元测试 44 条**→ **23 个**页面/权限场景、**2771 条**交互断言（无头 Edge；核心 `itest.js` + 10 个 `itest-page-*.js` 页面模块）→ **18 个**场景 × **1680 / 1360 两档**（36 项）+ 大屏两套页面 × **1360×768 / 1536×864 / 2560×1440**（6 项）共 **42 项**布局体检（横向溢出 / **纵向越界** / 空卡片 / 组件计数；F3 的 4 个页签各自体检，`?page=project&pjtab=material`）。
 场景清单统一维护在 `../_verify/pages.sh`（`ITEST_PAGES` / `LAYOUT_PAGES` / `LAYOUT_WIDTHS`）；布局失败会计入最终失败数。
 断言脚本见 `../_verify/itest.js`、`../_verify/itest-page-*.js`、`../_verify/layout_check.js`、`../_verify/layout_report.py`。
+
+布局体检默认比对 `../_verify/layout_baseline.json`（42 个场景的结构 / 尺寸指纹）；新增场景或有意识调整布局时用 `LAYOUT_BASELINE_UPDATE=1 bash ../_verify/run_tests.sh` 重建基线。验证目录只保留流水线脚本、页面测试模块、布局基线与 Axure 参照稿分析工具，一次性修补脚本已清理。
 
 > **无头 Edge 的 `--dump-dom` 失效期间的兜底**：Edge 自动更新时 `--dump-dom` 会返回 0 字节（`--screenshot` 仍可用），
 > 此时用 `bash _verify/shot_tests.sh` —— 它把每条断言画成色块（绿=通过 / 红=失败 / 黑=终止），

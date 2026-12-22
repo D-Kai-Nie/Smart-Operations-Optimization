@@ -61,10 +61,10 @@
     const U = D.screenUI;
     return '<section class="screen-panel screen-page__alt-monthgrid-panel">' +
       '<div class="screen-panel__body"><div class="scr-kvrow scr-kvrow--2 scr-monthgrid">' +
-      U.kv('本月发起采购', h.monthBid, '次', 0) +
-      U.kv('本月签订合同', h.monthContract, '份', 0) +
-      U.kv('本月下发订单', h.monthOrder, '笔', 0) +
-      U.kv('本月活跃用户', h.monthActive, '人', 0) +
+      U.kv('本月发起采购', h.monthBid, '次', 0, U.metricMeta('monthBid')) +
+      U.kv('本月签订合同', h.monthContract, '份', 0, U.metricMeta('monthContract')) +
+      U.kv('本月下发订单', h.monthOrder, '笔', 0, U.metricMeta('monthOrder')) +
+      U.kv('本月活跃用户', h.monthActive, '人', 0, U.metricMeta('monthActiveUsers')) +
       '</div></div></section>';
   }
 
@@ -111,13 +111,15 @@
     }
     if (D.__altMatTimer) clearInterval(D.__altMatTimer);
     if (D.__altMatSnapTimer) clearTimeout(D.__altMatSnapTimer);
-    D.__altMatTimer = setInterval(function () {
+    D.__altMatTimer = D.setPageInterval(function () {
       const panel = step.closest ? step.closest('.screen-panel') : null;
-      if (panel && panel.classList.contains('scr-paused')) return;
+      const page = step.closest ? step.closest('.screen-page') : null;
+      if ((page && page.classList.contains('scr-motion-paused')) ||
+        (panel && panel.classList.contains('scr-paused'))) return;
       if (!cards.length) return;
       go(idx + 1);
       if (idx >= cards.length) {
-        D.__altMatSnapTimer = setTimeout(function () {
+        D.__altMatSnapTimer = D.setPageTimeout(function () {
           track.style.transition = 'none';
           idx = 0;
           track.style.transform = 'translateX(0)';

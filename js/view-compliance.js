@@ -548,7 +548,7 @@
         });
         return;
       }
-      if (t.closest('[data-cf-export]')) D.toast('导出任务已提交（后端异步生成）');
+      if (t.closest('[data-cf-export]')) D.toast('原型演示：导出任务已模拟提交（正式系统由后端异步生成）');
     });
   };
 
@@ -577,7 +577,7 @@
           ], rows: use.map(function (r, i) { return Object.assign({ idx: i + 1 }, r); }), maxHeight: 380
         }),
       buttons: [{ text: '关闭', cls: '', act: 'cancel' }, { text: '导出清单', cls: 'dsc-btn--primary', act: 'ok' }],
-      onAction: function (act) { if (act === 'ok') D.toast('异常数清单导出任务已提交'); }
+      onAction: function (act) { if (act === 'ok') D.toast('原型演示：异常数清单导出任务已模拟提交'); }
     });
   }
 })(window.APP);

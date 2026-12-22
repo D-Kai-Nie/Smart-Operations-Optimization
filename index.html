@@ -38,18 +38,18 @@
     <div class="layout-topbar__tools">
       <!-- 全局菜单搜索（与原型一致）：输入即过滤左侧菜单，回车跳第一个命中 -->
       <div class="layout-topbar__search">
-        <input type="text" id="menuSearch" placeholder="搜索" aria-label="搜索菜单" autocomplete="off"/>
+        <input type="text" id="menuSearch" placeholder="搜索菜单" aria-label="搜索菜单" autocomplete="off"/>
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3 14 14"/></svg>
       </div>
       <!-- 组织视角（原型演示用：真实系统无此入口，权限由功能项授权 + 组织权限控制；R1/R2/R3） -->
-      <div class="layout-org-switch" id="orgSwitch"
+      <div class="layout-org-switch" id="orgSwitch" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" aria-label="切换组织视角（演示）"
            title="原型演示：切换后可观察 R1 组织树收窄、R2 超权限明细不可见、R3 排名数值打码三条权限规则的实际效果">
         <span>组织视角</span><span class="layout-org-switch__badge">演示</span>
         <span id="orgCurrent">局总部</span>
         <div class="layout-org-switch__menu" id="orgMenu"></div>
       </div>
       <!-- 大屏模式（对外展示）：隐藏侧栏与面包屑，内容铺满；再次点击或 Esc 退出 -->
-      <div class="layout-topbar__icon-btn" id="screenMode" title="大屏模式：隐藏侧栏与面包屑（再次点击或按 Esc 退出）">
+      <div class="layout-topbar__icon-btn" id="screenMode" role="button" tabindex="0" aria-label="切换大屏模式" title="大屏模式：隐藏侧栏与面包屑（再次点击或按 Esc 退出）">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 6V2.8h3.2M14 6V2.8h-3.2M2 10v3.2h3.2M14 10v3.2h-3.2"/>
         </svg>
@@ -75,28 +75,40 @@
   </main>
 
   <!-- 回到顶部（长页面：资源管理看板等超过 4 屏） -->
-  <div class="layout-backtop" id="backTop" title="回到顶部" hidden>
+  <div class="layout-backtop" id="backTop" role="button" tabindex="0" aria-label="回到顶部" title="回到顶部" hidden>
     <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
   </div>
 
   <!-- ============ 模态框 ============ -->
   <div class="dsc-modal-overlay" id="modalOverlay">
-    <div class="dsc-modal">
-      <div class="dsc-modal__header"><span id="modalTitle">标题</span><span class="dsc-modal__close" id="modalClose">✕</span></div>
+    <div class="dsc-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+      <div class="dsc-modal__header"><span id="modalTitle">标题</span><span class="dsc-modal__close" id="modalClose" role="button" tabindex="0" aria-label="关闭弹窗">✕</span></div>
       <div class="dsc-modal__body" id="modalBody"></div>
       <div class="dsc-modal__footer" id="modalFooter"></div>
     </div>
   </div>
 
   <script src="js/data.js"></script>
+  <script src="js/metrics-meta.js"></script>
+  <script src="js/data-rows.js"></script>
+  <script src="js/data-rows-material.js"></script>
   <script src="js/china-map.js"></script>
+  <script src="js/chart-core.js"></script>
   <script src="js/charts.js"></script>
+  <script src="js/chart-map.js"></script>
+  <script src="js/chart-basic.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/ui-pickers.js"></script>
+  <script src="js/ui-overlays.js"></script>
   <script src="js/metric-cols.js"></script>
   <script src="js/view-screen.js"></script>
   <script src="js/view-screen-alt.js"></script>
   <!-- 看板模块只依赖 view-cockpit-shared；view-cockpit.js 负责补充 helper，可安全放在 board 之后 -->
+  <script src="js/cockpit-metrics.js"></script>
   <script src="js/view-cockpit-shared.js"></script>
+  <script src="js/cockpit-material-cards.js"></script>
+  <script src="js/cockpit-board.js"></script>
+  <script src="js/cockpit-drill.js"></script>
   <script src="js/view-cockpit-overview.js"></script>
   <script src="js/view-purchase-board.js"></script>
   <!-- 物资 state 提前到 shared；save / idle 可先于 material-board 加载 -->
@@ -108,14 +120,22 @@
   <script src="js/view-supplier-board.js"></script>
   <script src="js/view-asset-board.js"></script>
   <script src="js/view-cockpit.js"></script>
+  <script src="js/project-metrics.js"></script>
+  <script src="js/project-filter.js"></script>
   <script src="js/view-project.js"></script>
   <script src="js/view-project-purchase.js"></script>
   <script src="js/view-project-material.js"></script>
   <script src="js/view-project-supplier.js"></script>
   <script src="js/view-project-asset.js"></script>
+  <script src="js/report-filter.js"></script>
+  <script src="js/report-metrics.js"></script>
+  <script src="js/report-aggregate.js"></script>
+  <script src="js/report-table.js"></script>
   <script src="js/view-report-config.js"></script>
   <script src="js/view-report.js"></script>
   <script src="js/view-compliance.js"></script>
+  <script src="js/a11y.js"></script>
+  <script src="js/app-sidebar.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -235,7 +235,7 @@
     });
     const info = spec.info.map(function (f) { return { key: f[0], name: f[1], type: f[2], digits: f[3] }; });
     /* 主指标列按 Axure 图例标红；默认最后一个比率字段，指标显式给 head 时以 head 为准
-       （采购时效的主列是「平均招采时效」num，不是末尾的招采废标率 pct） */
+       （采购时效的主列是「平均采购时效」num，不是末尾的招采废标率 pct） */
     const head = spec.head
       ? info.filter(function (c) { return c.key === spec.head; })[0]
       : info.filter(function (c) { return c.type === 'pct'; }).pop();

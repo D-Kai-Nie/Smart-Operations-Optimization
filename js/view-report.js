@@ -156,55 +156,11 @@
        · 行上没有该字段 → 该条件不参与过滤（避免把表清空）
        · 日期范围（长度 2 的数组）→ 按字符串区间比较（ISO 日期可直接比大小）
        · 其余 → 值包含匹配 */
-  /* 筛选名与行字段的显式映射：配置使用业务名，不要求行对象字段同名 */
-  const COND_ALIAS = {
-    contract: { contract: 'name', contractType: 'type', contractStatus: 'status' }
-  };
-  /* 金额区间条件按数值比较；此前文本包含匹配无法表达 >= / <= */
-  const NUMERIC_FILTERS = { amtMin: ['amtTax', 'gte'], amtMax: ['amtTax', 'lte'] };
-  /* 筛选项值与行值域的口径兼容：报表把租赁合同归为「租赁类合同」，
-     行上的类型仍是物资租赁 / 机械设备租赁两种，不能只靠字符串包含 */
-  const VALUE_ALIAS = {
-    contractType: { '租赁类合同': /租赁合同$/ }
-  };
+  /* 报表条件过滤（别名 / 数值区间 / 值域兼容）由 report-filter.js 提供（纯函数，便于单测） */
+  const RF = D.reportFilter;
+  const COND_ALIAS = RF.COND_ALIAS, NUMERIC_FILTERS = RF.NUMERIC_FILTERS, VALUE_ALIAS = RF.VALUE_ALIAS;
+  const applyConds = RF.applyConds;
 
-  function applyConds(rows, conds, alias) {
-    const pairs = Object.keys(conds || {}).filter(function (k) {
-      const v = conds[k];
-      if (v == null || v === '') return false;
-      return !(Array.isArray(v) && !v.filter(Boolean).length);
-    });
-    if (!pairs.length) return rows;
-    return rows.filter(function (r) {
-      return pairs.every(function (k) {
-        const num = NUMERIC_FILTERS[k];
-        if (num) {
-          const n = parseFloat(r[num[0]]);
-          const v = parseFloat(conds[k]);
-          if (isNaN(n) || isNaN(v)) return true;
-          return num[1] === 'gte' ? n >= v : n <= v;
-        }
-        const key = (alias && alias[k]) || k;
-        const rv = r[key];
-        if (rv === undefined) return true;
-        const v = conds[k];
-        if (Array.isArray(v) && v.length === 2 && v[0] && v[1]) {
-          const s0 = String(rv);
-          return s0 >= String(v[0]).slice(0, 10) && s0 <= String(v[1]).slice(0, 10) + '~';
-        }
-        if (Array.isArray(v)) {
-          const list = v.filter(Boolean);
-          return list.some(function (x) {
-            const va = VALUE_ALIAS[k] && VALUE_ALIAS[k][x];
-            return va ? va.test(String(rv)) : String(rv).indexOf(String(x)) >= 0;
-          });
-        }
-        const scalarAlias = VALUE_ALIAS[k] && VALUE_ALIAS[k][v];
-        if (scalarAlias) return scalarAlias.test(String(rv));
-        return rv != null && String(rv).indexOf(String(v)) >= 0;
-      });
-    });
-  }
   /* 局级总览的行是「单位」，条件里的二级单位要落到 name 上 */
   const OVERVIEW_ALIAS = { org2: 'name' };
 
@@ -291,217 +247,33 @@
   }
 
   /* A2：把已提交的条件回填进字段默认值，重绘（查询 / 翻页 / 切页签）后不再被清空 */
-  function withConds(fields) {
-    return fields.map(function (f) {
-      const v = RS.conds[f.name];
-      if (v === undefined || v === '') return f;
-      if (f.type === 'daterange' && !(Array.isArray(v) && v.length === 2)) return f;
-      if ((f.type === 'multi' || f.type === 'tree') && !Array.isArray(v)) return f;
-      return Object.assign({}, f, { value: v });
-    });
-  }
-  /* 资产编码链接的详情：直接用当前行数据，不再套用通用「单据详情」模板 */
-  function assetDetailHTML(r) {
-    const kv = [
-      ['资产编码', r.assetCode], ['资产名称', r.desc],
-      ['数量', r.qty == null ? '—' : D.fmtInt(r.qty) + (r.unit || '')],
-      ['项目', r.project], ['二级单位', r.org2], ['三级单位', r.org3 || '—'],
-      ['资产类别', r.assetCat || r.category], ['资产属性', r.attr],
-      ['资产品牌', r.brand],
-      ['资产总额', D.fmtNum(r.assetAmt, 2) + ' 万元'], ['资产总数', D.fmtInt(r.assetCount)],
-      ['在用 / 闲置', D.fmtInt(r.usingCount) + ' / ' + D.fmtInt(r.idleCount)],
-      ['维保 / 报废', D.fmtInt(r.repairCount) + ' / ' + D.fmtInt(r.scrapCount)],
-      ['资产购置金额', D.fmtNum(r.buyAmt, 2) + ' 万元'], ['处置金额', D.fmtNum(r.disposeAmt, 2) + ' 万元'],
-      ['调拨摊销折旧', D.fmtNum(r.depAmt, 2) + ' 万元'],
-      ['存放地点', r.location],
-      ['保管单位', r.keeper],
-      ['保管人', r.keeperUser || '—'],
-      ['使用人', r.user],
-      ['验收单', r.acceptCode],
-      ['资产盘点', Array.isArray(r.invPlanCode) ? r.invPlanCode.join('、') : r.invPlanCode],
-      ['调拨单号', r.transferCode || '—']
-    ];
-    return '<div class="dsc-asset-kv">' + kv.map(function (p) {
-      return '<div class="dsc-asset-kv__k">' + esc(p[0]) + '</div><div class="dsc-asset-kv__v">' + esc(p[1]) + '</div>';
-    }).join('') + '</div>';
-  }
-
-  /* A5：表头排序——数值 / 文本列可点表头升序降序 */
-  function sortableCols(cols) {
-    return cols.map(function (c) { return (c.num || c.sortable) ? Object.assign({}, c, { sortable: true }) : c; });
-  }
-  function sortRows(rows, cols) {
-    const c = cols.filter(function (x) { return x.key === RS.sortKey; })[0];
-    if (!c || !rows.length) return rows;
-    const dir = RS.sortDir === 'asc' ? 1 : -1;
-    return rows.slice().sort(function (a, b) {
-      const x = a[c.key], y = b[c.key];
-      if (x == null) return 1;
-      if (y == null) return -1;
-      if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
-      return String(x).localeCompare(String(y), 'zh') * dir;
-    });
-  }
-  /* 报表分页：所有表体共用“排序 → 截取当前页 → 行号偏移”的口径 */
+  /* 报表表格片段 / 排序分页纯函数由 report-table.js 提供（便于单测） */
+  const RT = D.reportTable;
+  function withConds(fields) { return RT.withConds(fields, RS.conds); }
+  const assetDetailHTML = RT.assetDetailHTML, sortableCols = RT.sortableCols, numberedRows = RT.numberedRows;
+  const reportTableCard = RT.reportTableCard;
+  function sortRows(rows, cols) { return RT.sortRows(rows, cols, RS.sortKey, RS.sortDir); }
   function pagedRows(rows, cols, size) {
     const sorted = sortRows(rows, cols);
     const start = (RS.page - 1) * size;
     return { sorted: sorted, paged: sorted.slice(start, start + size), start: start };
   }
-  function numberedRows(rows, start) {
-    return rows.map(function (r, i) { return Object.assign({ idx: start + i + 1 }, r); });
-  }
-  /* 报表表卡：标题 / 字段状态 / 齿轮 / 表体共用同一套外壳 */
-  function reportTableCard(o) {
-    return '<div class="dsc-card' + (o.wrap === false ? '' : ' report-page__table-wrap') + '">' +
-      '<div class="dsc-card__header">' +
-      '<div class="dsc-card__title">' + esc(o.title) + '</div>' +
-      '<div class="dsc-card__extra">' + (o.extra || '') +
-      D.colGear(o.gear, o.gearTip) + '</div></div>' +
-      D.table(o.table) + '</div>';
-  }
 
   /* ds 取归一化后的数据集键（settlement / contract / asset / supplier），view 仅采购报表使用 */
 
-  /* ---------- F5 总览：采购指标口径 ---------- */
-  /* 序：[法定全称, 物资(亿), 劳务分包(亿), 专业分包(亿), 成本降低率-物资%, 成本降低率-分包%,
-          物资设备采购效益率%, 物资设备集中采购率%, 分包集中采购率%, 厂家直采总占比%,
-          采购计划执行率%, 采购时效(天), 降本金额占比%]（数值对齐《采购报表总览》样例） */
-  const YI = 1e8;
-  /* 金额展示：按亿 / 万自适应（对齐样例「456.61亿 / 7,922.29万」） */
-  function fmtAmt(v) {
-    if (v == null || v === '' || isNaN(v)) return '—';
-    const a = Math.abs(v);
-    if (a >= YI) return D.fmtNum(v / YI, 2) + '亿';
-    if (a >= 1e4) return D.fmtNum(v / 1e4, 2) + '万';
-    return D.fmtNum(v, 2);
-  }
-  function fmtPct(v) { return v == null || v === '' ? '—' : D.fmtNum(v, 2) + '%'; }
-  /* 下级汇总：按权重拆分上级金额，保证「下级合计 = 上级」 */
-  function splitMetrics(base, weights, names) {
-    const tot = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
-    let acc = { mat: 0, lab: 0, spec: 0, sum: 0 };
-    const rows = names.map(function (n, i) {
-      const k = weights[i] / tot;
-      const m = {
-        name: n, mat: base.mat * k, lab: base.lab * k, spec: base.spec * k, sum: base.sum * k,
-        cdMat: D.round(base.cdMat + ((i * 17 % 9) - 4) * 0.11, 2),
-        cdSpec: D.round(base.cdSpec + ((i * 13 % 7) - 3) * 0.14, 2),
-        benefit: D.round(base.benefit + ((i * 11 % 9) - 4) * 0.26, 2),
-        central: D.round(base.central + ((i * 7 % 11) - 5) * 0.42, 2),
-        subCentral: D.round(base.subCentral + ((i * 5 % 13) - 6) * 0.55, 2),
-        direct: D.round(base.direct + ((i * 3 % 15) - 7) * 0.48, 2),
-        plan: D.round(base.plan + ((i * 19 % 9) - 4) * 0.31, 2),
-        lead: D.round(base.lead + ((i * 23 % 7) - 3) * 0.3, 1),
-        downPct: D.round(base.downPct + ((i * 29 % 7) - 3) * 0.19, 2)
-      };
-      m.cdSum = D.round((m.mat * m.cdMat + (m.lab + m.spec) * m.cdSpec) / (m.sum || 1), 2);
-      acc.mat += m.mat; acc.lab += m.lab; acc.spec += m.spec; acc.sum += m.sum;
-      return m;
-    });
-    return { rows: rows, acc: acc };
-  }
+  /* 总览指标口径与拆分 / 合并纯函数统一由 report-metrics.js 提供（无 DOM 依赖，便于单测） */
+  const RM = D.reportMetrics;
+  const YI = RM.YI, fmtAmt = RM.fmtAmt, fmtPct = RM.fmtPct, splitMetrics = RM.splitMetrics;
+  const MAT_KEYS = RM.MAT_KEYS, MAT_BASE = RM.MAT_BASE, matMetrics = RM.matMetrics;
+  /* 聚合口径（加权均值 / 平均 / 资源 / 分供商 / 资产）由 report-aggregate.js 提供（纯函数，便于单测） */
+  const RA = D.reportAggregate;
+  const wr = RA.wr, avg = RA.avg, aggregateResourceRows = RA.aggregateResourceRows;
+  function aggregateSupplierRows(rows) { return RA.aggregateSupplierRows(rows, SUP_MAT_SMALL); }
+  function aggregateAssetRows(rows) { return RA.aggregateAssetRows(rows, ASSET_STATS_COLS); }
+  const matMetrics2025 = RM.matMetrics2025, mergeMatMetrics = RM.mergeMatMetrics;
+  const wrPair = RM.wrPair, mergePurMetrics = RM.mergePurMetrics, meanMetrics = RM.meanMetrics;
+  const splitRatios = RM.splitRatios;
 
-  /* ---------- 总览（二级 → 三级 → 项目）：采购 / 物资共用 ---------- */
-  /* 物资总览指标（列序对齐 Axure《物资数据报表 › 局级总览》） */
-  const MAT_KEYS = [
-    ['bargain', '二次议价采购成本降低率', 200],
-    ['orderRatio', '合同下单比例', 160],
-    ['payRatio', '按合同履约支付率', 160],
-    ['orderPlan', '订单计划使用率', 160],
-    ['monthSettle', '月度结算完成率', 160],
-    ['totalSettle', '总结算完成率', 160]
-  ];
-  const MAT_BASE = { bargain: 5.85, orderRatio: 73.5, payRatio: 68.2, orderPlan: 82.4, monthSettle: 78.6, totalSettle: 74.1 };
-  function matMetrics(name) {
-    const o = D.orgMap[name];
-    if (!o || !o.kpiMat) return null;
-    const k = o.kpiMat;
-    return { full: (D.REPORT_UNITS[name] || [])[0] || '', bargain: k.secondBargain, orderRatio: k.orderRatio,
-      payRatio: k.payRatio, orderPlan: k.orderPlan, monthSettle: k.monthSettle, totalSettle: k.totalSettle };
-  }
-  /* 物资总览 2025 样例：率值小幅回退，供 2025 / 跨年总览使用 */
-  function matMetrics2025(name) {
-    const b = matMetrics(name);
-    if (!b) return null;
-    return Object.assign({}, b, {
-      bargain: D.round(b.bargain - 0.30, 2),
-      orderRatio: D.round(b.orderRatio - 0.50, 2),
-      payRatio: D.round(b.payRatio - 0.40, 2),
-      orderPlan: D.round(b.orderPlan - 0.30, 2),
-      monthSettle: D.round(b.monthSettle - 0.60, 2),
-      totalSettle: D.round(b.totalSettle - 0.50, 2)
-    });
-  }
-  /* 跨年总览：物资率值等权平均；采购金额相加、率值按对应金额加权 */
-  function mergeMatMetrics(a, b) {
-    if (!a) return b;
-    if (!b) return a;
-    const out = { full: a.full || b.full };
-    MAT_KEYS.forEach(function (k) {
-      out[k[0]] = D.round(((a[k[0]] || 0) + (b[k[0]] || 0)) / 2, 2);
-    });
-    return out;
-  }
-  function wrPair(v1, w1, v2, w2) {
-    const w = (w1 || 0) + (w2 || 0);
-    if (!w) return null;
-    return D.round(((v1 || 0) * (w1 || 0) + (v2 || 0) * (w2 || 0)) / w, 2);
-  }
-  function mergePurMetrics(a, b) {
-    if (!a) return b;
-    if (!b) return a;
-    const mat = (a.mat || 0) + (b.mat || 0);
-    const lab = (a.lab || 0) + (b.lab || 0);
-    const spec = (a.spec || 0) + (b.spec || 0);
-    const sum = mat + lab + spec;
-    return {
-      full: a.full || b.full, mat: mat, lab: lab, spec: spec, sum: sum,
-      cdMat: wrPair(a.cdMat, a.mat, b.cdMat, b.mat),
-      cdSpec: wrPair(a.cdSpec, (a.lab || 0) + (a.spec || 0), b.cdSpec, (b.lab || 0) + (b.spec || 0)),
-      cdSum: wrPair(a.cdSum, a.sum, b.cdSum, b.sum),
-      benefit: wrPair(a.benefit, a.sum, b.benefit, b.sum),
-      central: wrPair(a.central, a.mat, b.central, b.mat),
-      subCentral: wrPair(a.subCentral, (a.lab || 0) + (a.spec || 0), b.subCentral, (b.lab || 0) + (b.spec || 0)),
-      direct: wrPair(a.direct, a.sum, b.direct, b.sum),
-      plan: wrPair(a.plan, a.sum, b.plan, b.sum),
-      lead: D.round(((a.lead || 0) + (b.lead || 0)) / 2, 1),
-      downPct: wrPair(a.downPct, a.sum, b.downPct, b.sum)
-    };
-  }
-  function meanMetrics(rows, keys) {
-    const acc = {};
-    keys.forEach(function (k) {
-      const v = rows.map(function (r) { return r[k[0]]; }).filter(function (x) { return x != null; });
-      acc[k[0]] = v.length ? D.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length, 2) : null;
-    });
-    return acc;
-  }
-  /* 比率类指标的逐级拆分：无金额可拆，按上级口径做确定性扰动（下级均值 ≈ 上级） */
-  function splitRatios(base, weights, names, keys) {
-    const tot = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
-    const rows = names.map(function (n, i) {
-      const r = { name: n, full: (D.REPORT_UNITS[n] || [])[0] || '' };
-      keys.forEach(function (k) {
-        const w = weights[i] / tot;
-        const bias = ((i * 17 + k[0].length * 5) % 11 - 5) / 8;
-        r[k[0]] = Math.max(0, D.round(base[k[0]] * (0.72 + 0.52 * w + bias * 0.06), 2));
-      });
-      return r;
-    });
-    /* 整体平移使下级均值 = 上级（比率类只要求均值闭合） */
-    keys.forEach(function (k) {
-      const cur = meanMetrics(rows, keys)[k[0]];
-      if (cur == null || !rows.length) return;
-      const d = base[k[0]] - cur;
-      rows.forEach(function (r) { r[k[0]] = Math.max(0, D.round(r[k[0]] + d, 2)); });
-    });
-    const acc = meanMetrics(rows, keys);
-    acc.mat = acc.lab = acc.spec = acc.sum = null;
-    return { rows: rows, acc: acc };
-  }
-
-  /* 局级总览列集：抽成函数，供表格右上角「设置列」复用（同一份定义，按存储的 key 过滤） */
   function ovCols(isMat, lvName) {
     const AMT = { group: '总采购金额（元）', num: true, fmt: fmtAmt };
     const CD = { group: '采购成本降低率', num: true, fmt: fmtPct };
@@ -620,20 +392,6 @@
         maxHeight: 420
       }) + '</div>';
   }
-  function wr(rows, key, wKey) {
-    let w = 0, s = 0;
-    rows.forEach(function (r) {
-      const ww = typeof wKey === 'function' ? wKey(r) : r[wKey];
-      if (r[key] == null || !ww) return;
-      w += ww; s += r[key] * ww;
-    });
-    return w ? D.round(s / w, 2) : null;
-  }
-  function avg(rows, key) {
-    const v = rows.filter(function (r) { return r[key] != null; });
-    return v.length ? D.round(v.reduce(function (a, r) { return a + r[key]; }, 0) / v.length, 1) : null;
-  }
-
   /* ---------- F6 分供商 2 页签 ---------- */
   const SUP_TABS = [
     ['resource', '资源数据明细'], ['cooperation', '分供商合作分析']
@@ -660,75 +418,6 @@
     })
   ];
 
-  /* 项目行 → 三级单位行：数量、金额求和；平均履约额按「履约额 ÷ 履约分供商数」重算 */
-  const RES_SUM_KEYS = ['onStock', 'quality', 'quit', 'bad', 'newIn', 'active', 'win', 'sign',
-    'perfCnt', 'alt', 'perf', 'perfQuality'];
-  function aggregateResourceRows(rows) {
-    const map = {};
-    rows.forEach(function (r) {
-      const key = r.org2 + '|' + r.org3;
-      const t = map[key] || (map[key] = { org2: r.org2, org3: r.org3 });
-      RES_SUM_KEYS.forEach(function (k) { t[k] = (t[k] || 0) + (r[k] || 0); });
-    });
-    return Object.keys(map).map(function (k) {
-      const r = map[k];
-      RES_SUM_KEYS.forEach(function (key) { r[key] = D.round(r[key], 1); });
-      r.avgPerf = r.perfCnt ? D.round(r.perf / r.perfCnt, 1) : 0;
-      return r;
-    });
-  }
-
-  /* 供应商-项目行 → 分供商 + 三级单位汇总：次数 / 金额求和，履约合作项目数按去重项目数 */
-  const COOP_SUM_KEYS = ['bidCount', 'winCount', 'winAmt', 'frameCount', 'execCount',
-    'signCount', 'contractAmt', 'perfAmt', 'badCount', 'banCount'];
-  function aggregateSupplierRows(rows) {
-    const map = {};
-    rows.forEach(function (r) {
-      /* 按分供商名称汇总：组织列取该分供商首条合作记录所属单位 */
-      const key = r.name;
-      const t = map[key] || (map[key] = {
-        name: r.name, org2: r.org2, org3: r.org3, code: r.code, cat: r.cat,
-        grade: r.grade, __projects: {}, __matSmall: {}
-      });
-      t.__projects[r.project] = 1;
-      (Array.isArray(r.matSmall) ? r.matSmall : [r.matSmall]).forEach(function (x) {
-        if (x) t.__matSmall[x] = 1;
-      });
-      COOP_SUM_KEYS.forEach(function (k) { t[k] = (t[k] || 0) + (r[k] || 0); });
-    });
-    return Object.keys(map).map(function (k) {
-      const r = map[k];
-      r.perfProjCount = Object.keys(r.__projects).length;
-      r.matSmall = SUP_MAT_SMALL.filter(function (x) { return r.__matSmall[x]; });
-      delete r.__projects; delete r.__matSmall;
-      COOP_SUM_KEYS.forEach(function (key) { r[key] = D.round(r[key], 1); });
-      return r;
-    });
-  }
-
-  /* 资产统计报表：把资产级行按「二级单位 + 三级单位 + 项目」汇总，最小颗粒度 = 项目。
-     汇总字段从统计列定义派生，新增统计列时不再需要同步维护第二份 key 清单 */
-  const ASSET_SUM_KEYS = ASSET_STATS_COLS.filter(function (c) { return c.num; })
-    .map(function (c) { return c.key; });
-  function aggregateAssetRows(rows) {
-    const map = {}, order = [];
-    rows.forEach(function (r) {
-      const key = (r.org2 || '') + '|' + (r.org3 || '') + '|' + (r.project || '');
-      let t = map[key];
-      if (!t) {
-        t = map[key] = { org2: r.org2, org3: r.org3, project: r.project };
-        order.push(key);
-      }
-      ASSET_SUM_KEYS.forEach(function (k) {
-        if (typeof r[k] === 'number') t[k] = (t[k] || 0) + r[k];
-      });
-    });
-    return order.map(function (k) {
-      const r = map[k];
-      ASSET_SUM_KEYS.forEach(function (key) { r[key] = D.round(r[key] || 0, 2); });
-      return r;
-    });
-  }
   function assetStatsBody() {
     const all = reportRows('asset');
     const total = all.length;
@@ -1123,7 +812,7 @@
             (page.querySelectorAll('.dsc-table thead th').length || shownOf(dsKey).length) +
             ' 个字段</option><option>全量字段</option></select></div>',
           buttons: [{ text: '取消', cls: '', act: 'cancel' }, { text: '提交导出任务', cls: 'dsc-btn--primary', act: 'ok' }],
-          onAction: function () { D.toast('导出任务已提交，完成后站内通知'); }
+          onAction: function () { D.toast('原型演示：导出任务已模拟提交，完成后站内通知'); }
         });
         return;
       }

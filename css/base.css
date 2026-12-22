@@ -7,8 +7,6 @@
   /* ---- 品牌色 ---- */
   --color-primary: #008EE0;
   --color-primary-hover: #1890FF;
-  --color-primary-active: #0060A8;
-  --color-primary-dark: #005A9E;
   --color-primary-light: #E6F4FC;
   --color-primary-bg: #F3F9FF;
 
@@ -64,7 +62,6 @@
   --radius-group: 16px;
 
   /* ---- 阴影 ---- */
-  --shadow-sm: none;
   --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.12);
 
@@ -81,10 +78,7 @@
   --content-bottom: 22px;
   --gradient-brand: linear-gradient(90deg, #2591F5 0%, #297CCA 100%);
 
-
   /* ---- F2 局驾驶舱（截图基准版式）专用色板 ---- */
-  --brand-blue: #0081CC;
-  --brand-blue-dark: #006199;
   --action-blue: #2468F2;
   --action-blue-hover: #4A85F5;
   --data-blue: #087CFF;
@@ -411,6 +405,11 @@ body.is-screen-mode .dsc-content--screen { margin-top: 0; margin-bottom: 0; }
   color: rgba(255, 255, 255, 0.85);
 }
 .layout-breadcrumb > span:last-child { color: #FFF; }
+/* 数据快照 / 演示数据提示（全局固定可见） */
+.layout-breadcrumb > .layout-breadcrumb__meta {
+  margin-left: auto; padding-left: 16px; color: rgba(255, 255, 255, 0.72);
+  font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 .layout-content {
   margin-bottom: var(--content-bottom);
@@ -429,4 +428,20 @@ body.is-screen-mode .dsc-content--screen { margin-top: 0; margin-bottom: 0; }
 .u-mb-lg { margin-bottom: var(--sp-lg); }
 .u-muted { color: var(--color-text-secondary); }
 .u-tertiary { color: var(--color-text-tertiary); }
-.u-hidden { display: none !important; }
+/* 读屏可见、视觉隐藏：用于图表的数据表等价物 */
+.u-sr-only {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
+}
+
+/* 键盘焦点可见（壳层 / 侧栏 / 弹窗关闭 / 回到顶部） */
+.layout-topbar [tabindex="0"]:focus-visible,
+.layout-topbar button:focus-visible { outline: 2px solid #FFF; outline-offset: 2px; }
+.layout-sidebar [tabindex="0"]:focus-visible,
+.layout-backtop:focus-visible,
+.dsc-modal__close:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* 菜单搜索无命中提示 */
+.layout-sidebar__empty { padding: 10px 14px; font-size: 12px; color: var(--color-text-tertiary); }
+

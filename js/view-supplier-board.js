@@ -14,10 +14,12 @@
      内容基准：`分供商管理看板.png`（源页面「核心数据 · 资源」）
      版式：沿用已评审优化的 ck-* 语言（指标卡带 → 筛选 → 区块 + 图表）
      ============================================================ */
-  /* go = 点击卡片跳到的区块序号（页内 .ck-sec 的下标）；desc/src 供口径气泡使用 */
+  /* go = 点击卡片跳到的区块序号（页内 .ck-sec 的下标）；desc/src 供口径气泡使用
+     在库分供商核心数值统一取自 D.metricDict.inStockSuppliers */
+  const SB_STOCK_META = D.metricDict.inStockSuppliers;
   const SB_IND = [
-    { name: '在库分供商数量', value: '61,854', unit: '家', last: '55,003', go: 0,
-      desc: '截至统计时点在库状态的分供商数量', src: '采购管理系统分供商模块' },
+    { name: SB_STOCK_META.name, value: D.fmtInt(SB_STOCK_META.value), unit: SB_STOCK_META.unit, last: '55,003', go: 0,
+      desc: SB_STOCK_META.def, src: SB_STOCK_META.source },
     { name: '活跃分供商', value: '31,855', unit: '家', last: '38,912', go: 0,
       desc: '近 12 个月内有投标、报价或履约记录的分供商数量', src: '招采系统' },
     { name: '履约分供商数量', value: '20,645', unit: '家', last: '18,436', go: 4,
@@ -38,7 +40,7 @@
   D.supplierBoardIndicators = SB_IND;
 
   /* 分供商在库情况：27 个二级单位 / 经营区域 / 经营类型 / 分供商分类，四组合计均 = 61,854 家 */
-  const SB_STOCK_TOTAL = 61854;
+  const SB_STOCK_TOTAL = SB_STOCK_META.value;
   function sbSplit(total, weights) {
     const sum = weights.reduce(function (a, w) { return a + w; }, 0) || 1;
     const out = weights.map(function (w) { return Math.round(total * w / sum); });

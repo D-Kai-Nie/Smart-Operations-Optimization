@@ -3,41 +3,55 @@
    版式对齐 Axure 导出稿：
    标题带（左副题 / 中主标 / 右时钟）
    + 左「采购榜单」+ 中「采购规模（核心数字 + 项目分布）」
-   + 右「多维总览 / 主材采购 / 本月概览 / 平均采购时效」
-   + 下「分供商规模」
+   + 右「采购规模 / 采购主材 / 实时动态 / 采购时效」
+   + 下「资源规模」
    ============================================================ */
 (function (D) {
   'use strict';
   const esc = D.esc;
 
-  const SS = { period: 'quarter', supTab: 'onStock', supTotal: 8562, mapFocusIndex: 0 };
+  const SS = {
+    period: 'quarter', supTab: 'onStock', paused: false,
+    supTotal: D.metricDict.screenSupplierSample.value, mapFocusIndex: 0
+  };
 
-  /* ---------- 顶部核心数字（Axure 实测文案） ---------- */
+  /* 指标口径提示（来自统一字典 D.metricDict，含来源 / 快照 / 示意标识） */
+  function metricMeta(key) {
+    const m = D.metricDict && D.metricDict[key];
+    if (!m) return '';
+    const snap = D.dataSnapshot || {};
+    return m.name + '：' + m.def + '（来源：' + m.source + '；数据截至 ' + snap.asOf +
+      (m.illustrative ? '；示意 / 样本数据' : '') + '）';
+  }
+
+  /* ---------- 顶部核心数字（统一取自指标口径字典，避免与明细页漂移） ---------- */
   function headline() {
     const s = D.summary('purchase', null);
+    const M = D.metricDict;
     return {
-      bidCount: 126635,                     // 总招标数
-      contractCount: 273423,                // 总合同数
-      totalAmt: 932.62,                     // 采购总金额（亿元，千亿以内、保留两位小数）
-      building: 4887,                       // 在建项目总数
-      suppliers: 62141,                     // 总分供商数量
-      yearAmt: D.round(s.amount, 2),        // 年度总采购金额（亿元）
-      lastYearAmt: D.round(s.cum, 2),       // 上年度总采购金额（亿元）
+      bidCount: M.bidCount.value,            // 采购总次数
+      contractCount: M.contractCount.value,  // 采购签约份数
+      totalAmt: M.purchaseTotalAmt.value,    // 采购总金额（亿元，千亿以内、保留两位小数）
+      building: 4887,                        // 在建项目总数（历史口径，当前大屏未展示）
+      systemUsers: M.systemUsers.value,      // 平台系统用户总数（非分供商数量）
+      yearAmt: D.round(s.amount, 2),         // 本年度总采购额（亿元）
+      lastYearAmt: D.round(s.cum, 2),        // 上年度总采购额（亿元）
       quarterAmt: D.round(s.amount * 0.28, 2),
-      monthBid: 2283,                       // 本月发起招标
-      monthContract: 4019,                  // 本月签订合同
-      monthOrder: 5326,                     // 本月下发订单
-      monthActive: Math.round(62141 * 0.62), // 本月活跃用户（系统用户总数约 62% 月活）
-      leadTime: 29                          // 平均招采时效（天）
+      monthBid: M.monthBid.value,            // 本月发起采购
+      monthContract: M.monthContract.value,  // 本月签订合同
+      monthOrder: M.monthOrder.value,        // 本月下发订单
+      monthActive: M.monthActiveUsers.value, // 本月活跃用户（用户总数 × 62% 演示系数）
+      leadTime: 29                           // 平均采购时效（天）
     };
   }
 
   /* 备用大屏只读复用同一份汇总值，避免两个菜单的数据口径漂移 */
   D.screenHeadline = headline;
 
-  function kv(label, value, unit, digits) {
+  function kv(label, value, unit, digits, tip) {
     const d = digits === undefined ? 2 : digits;
-    return '<div class="scr-kv"><div class="scr-kv__label">' + esc(label) + '</div>' +
+    return '<div class="scr-kv"' + (tip ? ' title="' + esc(tip) + '"' : '') +
+      '><div class="scr-kv__label">' + esc(label) + '</div>' +
       '<div class="scr-kv__value">' + (d === 0 ? D.fmtInt(value) : D.fmtNum(value, d)) +
       (unit ? '<span class="scr-kv__unit">' + esc(unit) + '</span>' : '') + '</div></div>';
   }
@@ -48,7 +62,7 @@
       return '<col' + (c.cls ? ' class="' + c.cls + '"' : '') + '>';
     }).join('');
     const ths = o.cols.map(function (c) {
-      return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(c.name) + '</th>';
+      return '<th scope="col"' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(c.name) + '</th>';
     }).join('');
     const head = '<table class="scr-table scr-table--screen scr-marquee__table scr-marquee__table--head">' +
       '<colgroup>' + cols + '</colgroup><thead><tr>' + ths + '</tr></thead></table>';
@@ -142,8 +156,9 @@
   function supplierPanelHtml() {
     return '<section class="screen-panel screen-page__supplier-panel">' +
       '<div class="screen-panel__head"><span class="screen-panel__title">资源规模</span>' +
-      '  <span class="screen-panel__extra">供应商数：<b class="is-cyan" id="scrSupTotal">' +
-      D.fmtInt(SS.supTotal) + '</b> 个</span></div>' +
+      '  <span class="screen-panel__extra" title="' + esc(metricMeta('screenSupplierSample')) +
+      '">样本分供商数：<b class="is-cyan" id="scrSupTotal">' +
+      D.fmtInt(SS.supTotal) + '</b> 家</span></div>' +
       '  <div class="screen-panel__body">' +
       '    <div class="scr-supwrap">' +
       '      <div class="scr-suptabs">' + SUP_TABS.map(function (t) {
@@ -201,7 +216,11 @@
       '      <span class="screen-page__title-left">中建八局数字供应链</span>' +
       '    </div>' +
       '    <div class="screen-page__banner"><span class="screen-page__title-main">智慧运营数据大屏</span></div>' +
-      '    <div class="screen-page__title-right"><span>' + esc(D.today) + '</span>' +
+      '    <div class="screen-page__title-right">' +
+      '<button type="button" class="screen-page__motion" id="scrMotion" aria-pressed="false" title="暂停自动轮播">暂停轮播</button>' +
+      '<span class="screen-page__snapshot" title="' +
+      esc(D.dataSnapshot.demoNote + '；数据更新于 ' + D.dataSnapshot.updatedAt) + '">' +
+      esc(D.dataSnapshot.label + ' · 演示数据') + '</span>' +
       '<span class="screen-page__clock" id="scrClock">12:00:00</span></div>' +
       '  </div>';
   }
@@ -212,15 +231,17 @@
       '      <div class="screen-panel__head" hidden><span class="screen-panel__title">采购分布</span></div>' +
       '      <div class="screen-panel__body">' +
       '        <div class="scr-kvrow scr-kvrow--3">' +
-      kv('本月采购额', h.quarterAmt, '亿元') +
-      kv('本年度总采购额', h.yearAmt, '亿元') +
-      kv('上年度总采购额', h.lastYearAmt, '亿元') + '</div>' +
+      kv('本月采购额', h.quarterAmt, '亿元', 2, '本月采购额：本年度总采购额 × 28%（演示月度拆分）；来源：采购管理系统；数据截至 ' + D.dataSnapshot.asOf) +
+      kv('本年度总采购额', h.yearAmt, '亿元', 2, '本年度总采购额：21 家二级单位年度采购额汇总；来源：采购管理系统；数据截至 ' + D.dataSnapshot.asOf) +
+      kv('上年度总采购额', h.lastYearAmt, '亿元', 2, '上年度总采购额：21 家二级单位上年度采购额汇总；来源：采购管理系统；数据截至 ' + D.dataSnapshot.asOf) + '</div>' +
       '        <div class="scr-mapbox"><div class="scr-chart" id="scrMap"></div>' +
       '          <div class="scr-mapbox__badge"><div class="scr-mapbox__tip">' +
       '            <span>省市区采购额</span><b id="scrMapAmt"></b>' +
       '            <em class="scr-mapbox__rate" id="scrMapRate"></em>' +
       '          </div></div>' +
-      '          <div class="scr-mapbox__top3">' + mapTop3() + '</div></div>' +
+      '          <div class="scr-mapbox__top3">' + mapTop3() + '</div>' +
+      '          <div class="scr-mapbox__legend" title="颜色越深表示采购额越高；数据截至 ' + esc(D.dataSnapshot.asOf) + '">' +
+      '<span>采购额</span><em>低</em><i class="scr-mapbox__legend-bar"></i><em>高</em></div></div>' +
       '      </div>' +
       '    </section>';
   }
@@ -231,8 +252,10 @@
       '        <div class="screen-panel__head"><span class="screen-panel__title">采购规模</span></div>' +
       '        <div class="screen-panel__body">' +
       '          <div class="scr-kvrow scr-kvrow--2">' +
-      kv('采购总次数', h.bidCount, '次', 0) + kv('采购签约份数', h.contractCount, '份', 0) +
-      kv('采购总金额', h.totalAmt, '亿元') + kv('用户总数', h.suppliers, '人', 0) + '</div>' +
+      kv('采购总次数', h.bidCount, '次', 0, metricMeta('bidCount')) +
+      kv('采购签约份数', h.contractCount, '份', 0, metricMeta('contractCount')) +
+      kv('采购总金额', h.totalAmt, '亿元', 2, metricMeta('purchaseTotalAmt')) +
+      kv('用户总数', h.systemUsers, '人', 0, metricMeta('systemUsers')) + '</div>' +
       '        </div>' +
       '      </section>';
   }
@@ -256,8 +279,9 @@
       '        <div class="screen-panel__body">' +
       '          <div class="scr-news" id="scrNews"><div class="scr-news__track">' + procurementTrack() + '</div></div>' +
       '          <div class="scr-kvrow scr-kvrow--3 scr-monthrow">' +
-      kv('本月发起采购', h.monthBid, '次', 0) + kv('本月签订合同', h.monthContract, '份', 0) +
-      kv('本月下发订单', h.monthOrder, '笔', 0) + '</div>' +
+      kv('本月发起采购', h.monthBid, '次', 0, metricMeta('monthBid')) +
+      kv('本月签订合同', h.monthContract, '份', 0, metricMeta('monthContract')) +
+      kv('本月下发订单', h.monthOrder, '笔', 0, metricMeta('monthOrder')) + '</div>' +
       '        </div>' +
       '      </section>';
   }
@@ -265,6 +289,7 @@
   D.screenUI = {
     titleBar: titleBarHtml,
     kv: kv,
+    metricMeta: metricMeta,
     rankPanel: rankPanelHtml,
     overviewPanel: overviewPanelHtml,
     multiPanel: multiPanelHtml,
@@ -306,6 +331,21 @@
   D.pages.screen.after = function (root) {
     const mapEl = root.querySelector('#scrMap');
     const mapBox = root.querySelector('.scr-mapbox');
+    const pageRoot = root.querySelector('.screen-page');
+    const motionBtn = root.querySelector('#scrMotion');
+    /* 公共大屏自动轮播总开关：支持键盘 / 鼠标显式暂停；默认始终播放，
+       不再按系统 prefers-reduced-motion 自动暂停（避免部分预览环境动画全部丢失） */
+    function setMotionPaused(on) {
+      SS.paused = !!on;
+      if (pageRoot) pageRoot.classList.toggle('scr-motion-paused', SS.paused);
+      if (motionBtn) {
+        motionBtn.setAttribute('aria-pressed', SS.paused ? 'true' : 'false');
+        motionBtn.textContent = SS.paused ? '继续轮播' : '暂停轮播';
+        motionBtn.title = SS.paused ? '继续自动轮播' : '暂停自动轮播（悬停单个组件可临时暂停）';
+      }
+    }
+    if (motionBtn) motionBtn.addEventListener('click', function () { setMotionPaused(!SS.paused); });
+    setMotionPaused(false);
     /* 省份焦点：采购额决定省份颜色与轮跳顺序；焦点位置只有微弱光晕 */
     function drawMapFocus() {
       if (!mapEl) return;
@@ -325,8 +365,9 @@
     }
     drawMapFocus();
     if (D.__mapFocusTimer) clearInterval(D.__mapFocusTimer);
-    D.__mapFocusTimer = setInterval(function () {
-      if (mapBox && mapBox.classList.contains('scr-paused')) return;
+    D.__mapFocusTimer = D.setPageInterval(function () {
+      if (SS.paused || (pageRoot && pageRoot.classList.contains('scr-motion-paused')) ||
+        (mapBox && mapBox.classList.contains('scr-paused'))) return;
       SS.mapFocusIndex += 1;
       drawMapFocus();
     }, 2000);
@@ -341,7 +382,7 @@
       };
       tick();
       if (D.__clockTimer) clearInterval(D.__clockTimer);
-      D.__clockTimer = setInterval(tick, 1000);
+      D.__clockTimer = D.setPageInterval(tick, 1000);
     }
 
     /* 分供商规模：四类自动轮播，公共大屏不提供手动点击 */
@@ -365,7 +406,7 @@
       D.barChart(supChart, {
         categories: SUP_CATS,
         series: [{ name: tab.name, data: tab.data, color: '#1E7FD0', color2: '#7FD4FF' }]
-      }, { height: sh,
+      }, { height: sh, ariaLabel: '资源规模分类柱状图：' + tab.name + '，按 10 个分供商分类（单位：家），数据截至 ' + D.dataSnapshot.asOf,
         yDigits: 0, yUnit: '家', unit: '家',
         yTicks: compact ? 2 : 3, ySize: compact ? 9 : 10, dataLabelUnit: false,
         yAxisLine: true, yAxisColor: 'rgba(188, 202, 216, 0.45)',
@@ -373,12 +414,13 @@
         padB: staggerX ? 34 : (compact ? 24 : 28),
         dataLabels: true, barLabelOutsideSize: compact ? 7 : 8, barLabelGap: compact ? 3 : 5,
         barWidthScale: 0.45, xSize: denseX ? 8 : 9, xStagger: staggerX,
-        gridColor: 'transparent', labelColor: '#00E5FF', xColor: '#7FA8C4' });
+        gridColor: 'transparent', labelColor: (D.theme && D.theme.accent) || '#00E5FF', xColor: '#7FA8C4' });
     }
     drawSuppliers();
     if (D.__supplierTimer) clearInterval(D.__supplierTimer);
-    D.__supplierTimer = setInterval(function () {
-      if (supPanel && supPanel.classList.contains('scr-paused')) return;
+    D.__supplierTimer = D.setPageInterval(function () {
+      if (SS.paused || (pageRoot && pageRoot.classList.contains('scr-motion-paused')) ||
+        (supPanel && supPanel.classList.contains('scr-paused'))) return;
       const i = SUP_TABS.findIndex(function (t) { return t.key === SS.supTab; });
       SS.supTab = SUP_TABS[(i + 1 + SUP_TABS.length) % SUP_TABS.length].key;
       drawSuppliers();

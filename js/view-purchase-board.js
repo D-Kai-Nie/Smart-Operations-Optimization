@@ -123,7 +123,7 @@
   }
 
   const PROC_KPIS = [
-    { key: 'lead', icon: 'clock', label: '平均招采时效', value: '25.6', unit: '天' },
+    { key: 'lead', icon: 'clock', label: '平均采购时效', value: '25.6', unit: '天' },
     { key: 'open', icon: 'bag', label: '公开采购率', value: '--', unit: '%' },
     { key: 'online', icon: 'check', label: '在线评标率', value: '99.08', unit: '%' },
     { key: 'fail', icon: 'cross', label: '招采废标率', value: '9.69', unit: '%' }
