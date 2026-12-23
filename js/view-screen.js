@@ -11,7 +11,7 @@
   const esc = D.esc;
 
   const SS = {
-    period: 'quarter', supTab: 'onStock', paused: false,
+    period: 'quarter', supTab: 'onStock',
     supTotal: D.metricDict.screenSupplierSample.value, mapFocusIndex: 0
   };
 
@@ -157,7 +157,7 @@
     return '<section class="screen-panel screen-page__supplier-panel">' +
       '<div class="screen-panel__head"><span class="screen-panel__title">资源规模</span>' +
       '  <span class="screen-panel__extra" title="' + esc(metricMeta('screenSupplierSample')) +
-      '">样本分供商数：<b class="is-cyan" id="scrSupTotal">' +
+      '">分供商总数：<b class="is-cyan" id="scrSupTotal">' +
       D.fmtInt(SS.supTotal) + '</b> 家</span></div>' +
       '  <div class="screen-panel__body">' +
       '    <div class="scr-supwrap">' +
@@ -217,10 +217,7 @@
       '    </div>' +
       '    <div class="screen-page__banner"><span class="screen-page__title-main">智慧运营数据大屏</span></div>' +
       '    <div class="screen-page__title-right">' +
-      '<button type="button" class="screen-page__motion" id="scrMotion" aria-pressed="false" title="暂停自动轮播">暂停轮播</button>' +
-      '<span class="screen-page__snapshot" title="' +
-      esc(D.dataSnapshot.demoNote + '；数据更新于 ' + D.dataSnapshot.updatedAt) + '">' +
-      esc(D.dataSnapshot.label + ' · 演示数据') + '</span>' +
+      '<span class="screen-page__date" id="scrDate"></span>' +
       '<span class="screen-page__clock" id="scrClock">12:00:00</span></div>' +
       '  </div>';
   }
@@ -331,21 +328,6 @@
   D.pages.screen.after = function (root) {
     const mapEl = root.querySelector('#scrMap');
     const mapBox = root.querySelector('.scr-mapbox');
-    const pageRoot = root.querySelector('.screen-page');
-    const motionBtn = root.querySelector('#scrMotion');
-    /* 公共大屏自动轮播总开关：支持键盘 / 鼠标显式暂停；默认始终播放，
-       不再按系统 prefers-reduced-motion 自动暂停（避免部分预览环境动画全部丢失） */
-    function setMotionPaused(on) {
-      SS.paused = !!on;
-      if (pageRoot) pageRoot.classList.toggle('scr-motion-paused', SS.paused);
-      if (motionBtn) {
-        motionBtn.setAttribute('aria-pressed', SS.paused ? 'true' : 'false');
-        motionBtn.textContent = SS.paused ? '继续轮播' : '暂停轮播';
-        motionBtn.title = SS.paused ? '继续自动轮播' : '暂停自动轮播（悬停单个组件可临时暂停）';
-      }
-    }
-    if (motionBtn) motionBtn.addEventListener('click', function () { setMotionPaused(!SS.paused); });
-    setMotionPaused(false);
     /* 省份焦点：采购额决定省份颜色与轮跳顺序；焦点位置只有微弱光晕 */
     function drawMapFocus() {
       if (!mapEl) return;
@@ -356,29 +338,30 @@
         focus: f.name, focusGlow: true, heat: true,
         valueLabel: '采购额', unit: '亿元', digits: 2, labelSize: 9
       });
-      /* 右下省市区采购额与全国占比随焦点省份变化 */
+      /* 右下省市区采购额与占比随焦点省份变化 */
       const amt = root.querySelector('#scrMapAmt');
       if (amt) amt.textContent = D.fmtNum(f.value, 2) + ' 亿元';
       const rate = root.querySelector('#scrMapRate');
       const total = rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
-      if (rate) rate.textContent = '全国占比 ' + D.fmtNum(f.value / total * 100, 2) + '%';
+      if (rate) rate.textContent = '占比 ' + D.fmtNum(f.value / total * 100, 2) + '%';
     }
     drawMapFocus();
     if (D.__mapFocusTimer) clearInterval(D.__mapFocusTimer);
     D.__mapFocusTimer = D.setPageInterval(function () {
-      if (SS.paused || (pageRoot && pageRoot.classList.contains('scr-motion-paused')) ||
-        (mapBox && mapBox.classList.contains('scr-paused'))) return;
+      if (mapBox && mapBox.classList.contains('scr-paused')) return;
       SS.mapFocusIndex += 1;
       drawMapFocus();
     }, 2000);
 
-    /* 时钟 */
+    /* 右上角日期与时分秒（仅显示日期 + 时间，不再有暂停按钮 / 快照文案） */
     const clock = root.querySelector('#scrClock');
-    if (clock) {
+    const dateEl = root.querySelector('#scrDate');
+    if (clock || dateEl) {
+      const pad = function (n) { return String(n).padStart(2, '0'); };
       const tick = function () {
         const d = new Date();
-        clock.textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
-          .map(function (n) { return String(n).padStart(2, '0'); }).join(':');
+        if (dateEl) dateEl.textContent = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        if (clock) clock.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
       };
       tick();
       if (D.__clockTimer) clearInterval(D.__clockTimer);
@@ -419,8 +402,7 @@
     drawSuppliers();
     if (D.__supplierTimer) clearInterval(D.__supplierTimer);
     D.__supplierTimer = D.setPageInterval(function () {
-      if (SS.paused || (pageRoot && pageRoot.classList.contains('scr-motion-paused')) ||
-        (supPanel && supPanel.classList.contains('scr-paused'))) return;
+      if (supPanel && supPanel.classList.contains('scr-paused')) return;
       const i = SUP_TABS.findIndex(function (t) { return t.key === SS.supTab; });
       SS.supTab = SUP_TABS[(i + 1 + SUP_TABS.length) % SUP_TABS.length].key;
       drawSuppliers();

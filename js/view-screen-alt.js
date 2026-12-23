@@ -113,9 +113,7 @@
     if (D.__altMatSnapTimer) clearTimeout(D.__altMatSnapTimer);
     D.__altMatTimer = D.setPageInterval(function () {
       const panel = step.closest ? step.closest('.screen-panel') : null;
-      const page = step.closest ? step.closest('.screen-page') : null;
-      if ((page && page.classList.contains('scr-motion-paused')) ||
-        (panel && panel.classList.contains('scr-paused'))) return;
+      if (panel && panel.classList.contains('scr-paused')) return;
       if (!cards.length) return;
       go(idx + 1);
       if (idx >= cards.length) {

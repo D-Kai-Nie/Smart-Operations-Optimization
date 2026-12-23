@@ -89,15 +89,8 @@
   margin-left: auto; display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
   font-size: 13px; color: var(--scr-blue-2); font-variant-numeric: tabular-nums;
 }
-.screen-page__motion {
-  height: 22px; padding: 0 8px; border-radius: 3px; border: 1px solid var(--scr-line);
-  background: rgba(4, 157, 228, 0.12); color: var(--scr-blue-2); font-size: 11px;
-  font-family: inherit; cursor: pointer; white-space: nowrap;
-}
-.screen-page__motion:hover { color: #FFF; border-color: var(--scr-line-2); background: rgba(4, 157, 228, 0.24); }
-.screen-page__motion:focus-visible { outline: 2px solid #FFF; outline-offset: 2px; }
+.screen-page__date { font-size: 13px; white-space: nowrap; }
 .screen-page__clock { min-width: 66px; text-align: right; padding-left: 16px; border-left: 1px solid var(--scr-line); }
-.screen-page__snapshot { font-size: 12px; white-space: nowrap; }
 
 /* ---------- 主体栅格（沿用原结构） ---------- */
 .screen-page__grid {
@@ -256,7 +249,7 @@
   opacity: .28;
 }
 .scr-mapbox__badge {
-  position: absolute; right: 4px; bottom: 5%; z-index: 2;
+  position: absolute; right: 4px; bottom: 8px; z-index: 2;
   display: flex; align-items: flex-end; pointer-events: none;
 }
 .scr-mapbox__badge span {
@@ -267,7 +260,8 @@
   font-variant-numeric: tabular-nums;
 }
 .scr-mapbox__tip {
-  display: flex; flex-direction: column; align-items: flex-start; min-width: 96px; padding: 5px 8px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  height: 87.5px; min-width: 96px; padding: 5px 8px;
   border: 1px solid rgba(48, 135, 192, 0.45); background: rgba(2, 28, 50, 0.68);
 }
 .scr-mapbox__rate,
@@ -329,10 +323,6 @@
 .scr-paused .scr-vnews__track,
 .scr-vnews:hover .scr-vnews__track { animation-play-state: paused; }
 /* 公共大屏总暂停按钮（键盘 / 鼠标可操作；默认播放，点击后暂停） */
-.scr-motion-paused .scr-marquee__track,
-.scr-motion-paused .scr-news__track,
-.scr-motion-paused .scr-matflow__track,
-.scr-motion-paused .scr-vnews__track { animation-play-state: paused !important; }
 
 /* ---------- 主材采购：三类材料数量与金额六块横向滚动 ---------- */
 .scr-matflow { overflow: hidden; white-space: nowrap; }
@@ -439,6 +429,7 @@
   .screen-page__side .scr-kv { padding-left: 6px; padding-right: 6px; }
   .screen-page__side .scr-kv__value { font-size: 15px; }
   .scr-mapbox__top3 { width: 122px; padding: 6px 7px; }
+  .scr-mapbox__tip { height: 99.5px; }
   .scr-mapbox__top3-row { font-size: 10px; }
   .scr-mapbox__top3-row b { font-size: 10px; }
   .screen-page__overview-panel .scr-kvrow { padding: 0 8px; gap: 4px; }
