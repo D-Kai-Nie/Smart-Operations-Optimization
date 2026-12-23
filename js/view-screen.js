@@ -122,7 +122,7 @@
   function leadPanelHtml() {
     return '<section class="screen-panel screen-page__lead-panel">' +
       '<div class="screen-panel__head"><span class="screen-panel__title">采购时效</span>' +
-      '<span class="screen-panel__extra scr-leadavg">全局平均：' + D.fmtNum(LEAD_AVG, 1) + '天</span></div>' +
+      '<span class="screen-panel__extra scr-leadavg">全局平均：<b class="scr-leadavg__num">' + D.fmtNum(LEAD_AVG, 1) + '</b>天</span></div>' +
       '<div class="screen-panel__body">' +
       marqueeTable({
         cls: 'scr-marquee--lead',
@@ -206,6 +206,22 @@
   /* ============================================================
      共享面板片段（原方案与备用方案复用同一份内容）
      ============================================================ */
+  /* 标题两侧科技翼展（与参考图一致：细线、光点、斜纹、渐亮粗条、三根斜刻度） */
+  function bannerWingSvg(side) {
+    return '<svg class="screen-page__banner-wing screen-page__banner-wing--' + side +
+      '" viewBox="0 0 92 56" aria-hidden="true">' +
+      '<path class="scr-wing__line" d="M10 18 L24 11 H72"/>' +
+      '<circle class="scr-wing__dot" cx="10" cy="18" r="2"/>' +
+      '<path class="scr-wing__ticks" d="M74 14 L80 4 M79 14 L85 4 M84 14 L90 4"/>' +
+      '<path class="scr-wing__hatch" d="M20 36 l6 -10 M25 36 l6 -10 M30 36 l6 -10 M35 36 l6 -10 M40 36 l6 -10 M45 36 l6 -10 M50 36 l6 -10"/>' +
+      '<path class="scr-wing__bar scr-wing__bar--1" d="M56 36 l6 -10 h5 l-6 10 z"/>' +
+      '<path class="scr-wing__bar scr-wing__bar--2" d="M64 36 l6 -10 h5 l-6 10 z"/>' +
+      '<path class="scr-wing__bar scr-wing__bar--3" d="M72 36 l6 -10 h5 l-6 10 z"/>' +
+      '<path class="scr-wing__bar scr-wing__bar--4" d="M80 36 l6 -10 h5 l-6 10 z"/>' +
+      '<path class="scr-wing__line scr-wing__line--low" d="M0 39 L8 37 H74 L86 49"/>' +
+      '</svg>';
+  }
+
   function titleBarHtml() {
     return '  <div class="screen-page__titlebar">' +
       '    <div class="screen-page__brand">' +
@@ -215,7 +231,11 @@
       '      </span>' +
       '      <span class="screen-page__title-left">中建八局数字供应链</span>' +
       '    </div>' +
-      '    <div class="screen-page__banner"><span class="screen-page__title-main">智慧运营数据大屏</span></div>' +
+      '    <div class="screen-page__banner">' +
+      bannerWingSvg('left') +
+      '<span class="screen-page__banner-plate"><span class="screen-page__title-main">智慧运营数据大屏</span></span>' +
+      bannerWingSvg('right') +
+      '</div>' +
       '    <div class="screen-page__title-right">' +
       '<span class="screen-page__date" id="scrDate"></span>' +
       '<span class="screen-page__clock" id="scrClock">12:00:00</span></div>' +
@@ -233,12 +253,11 @@
       kv('上年度总采购额', h.lastYearAmt, '亿元', 2, '上年度总采购额：21 家二级单位上年度采购额汇总；来源：采购管理系统；数据截至 ' + D.dataSnapshot.asOf) + '</div>' +
       '        <div class="scr-mapbox"><div class="scr-chart" id="scrMap"></div>' +
       '          <div class="scr-mapbox__badge"><div class="scr-mapbox__tip">' +
-      '            <span>省市区采购额</span><b id="scrMapAmt"></b>' +
+      '            <span class="scr-mapbox__tip-title">省市区采购额</span><b id="scrMapAmt"></b>' +
       '            <em class="scr-mapbox__rate" id="scrMapRate"></em>' +
       '          </div></div>' +
       '          <div class="scr-mapbox__top3">' + mapTop3() + '</div>' +
-      '          <div class="scr-mapbox__legend" title="颜色越深表示采购额越高；数据截至 ' + esc(D.dataSnapshot.asOf) + '">' +
-      '<span>采购额</span><em>低</em><i class="scr-mapbox__legend-bar"></i><em>高</em></div></div>' +
+      '</div>' +
       '      </div>' +
       '    </section>';
   }
@@ -340,10 +359,11 @@
       });
       /* 右下省市区采购额与占比随焦点省份变化 */
       const amt = root.querySelector('#scrMapAmt');
-      if (amt) amt.textContent = D.fmtNum(f.value, 2) + ' 亿元';
+      if (amt) amt.innerHTML = D.fmtNum(f.value, 2) + ' <i>亿元</i>';
       const rate = root.querySelector('#scrMapRate');
       const total = rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
-      if (rate) rate.textContent = '占比 ' + D.fmtNum(f.value / total * 100, 2) + '%';
+      if (rate) rate.innerHTML = '<span class="scr-mapbox__rate-label">占比</span> <b>' +
+        D.fmtNum(f.value / total * 100, 2) + '%</b>';
     }
     drawMapFocus();
     if (D.__mapFocusTimer) clearInterval(D.__mapFocusTimer);

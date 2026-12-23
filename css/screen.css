@@ -63,27 +63,41 @@
 }
 .screen-page__banner {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  padding: 7px 42px; pointer-events: none;
-  background: linear-gradient(90deg, rgba(6, 52, 92, 0.2) 0%, rgba(10, 96, 158, 0.85) 22%,
-    rgba(12, 120, 190, 0.9) 50%, rgba(10, 96, 158, 0.85) 78%, rgba(6, 52, 92, 0.2) 100%);
-  border-top: 1px solid rgba(90, 210, 255, 0.85);
-  border-bottom: 1px solid rgba(90, 210, 255, 0.85);
-  clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
-  box-shadow: 0 0 28px rgba(0, 170, 255, 0.35);
+  display: flex; align-items: center; justify-content: center;
+  height: 54px; pointer-events: none;
 }
-/* 标题两侧的斜线翼展，保持与参考图一致的中心聚焦 */
-.screen-page__banner::before,
-.screen-page__banner::after {
-  content: ''; position: absolute; top: 50%; width: 108px; height: 12px;
-  background: repeating-linear-gradient(135deg,
-    transparent 0 6px, rgba(72, 179, 235, 0.72) 6px 9px, transparent 9px 14px);
-  opacity: 0.75;
+/* 标题主板（参考样式：深色六边形科技板 + 亮青渐变描边） */
+.screen-page__banner-plate {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 48px; padding: 0 58px; margin: 0 -2px;
+  background: linear-gradient(180deg, #7CEBFF 0%, #05B8F7 16%, #0078C8 50%, #0B8ADF 82%, #76E6FF 100%);
+  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+  filter: drop-shadow(0 0 7px rgba(0, 180, 255, 0.55)) drop-shadow(0 0 18px rgba(0, 120, 230, 0.25));
 }
-.screen-page__banner::before { right: calc(100% + 18px); }
-.screen-page__banner::after { left: calc(100% + 18px); }
+.screen-page__banner-plate::before {
+  content: ''; position: absolute; inset: 2px;
+  background:
+    radial-gradient(66% 130% at 50% 50%, rgba(8, 108, 168, 0.52) 0%, rgba(4, 62, 104, 0.24) 46%, transparent 76%),
+    linear-gradient(180deg, rgba(3, 37, 62, 0.88) 0%, rgba(2, 28, 50, 0.9) 50%, rgba(4, 52, 88, 0.88) 100%);
+  clip-path: polygon(21px 0, calc(100% - 21px) 0, 100% 50%, calc(100% - 21px) 100%, 21px 100%, 0 50%);
+}
+/* 标题两侧科技翼展 */
+.screen-page__banner-wing { display: block; flex: 0 0 auto; width: 92px; height: 56px; overflow: visible; }
+.screen-page__banner-wing--right { transform: scaleX(-1); }
+.scr-wing__line { fill: none; stroke: #2F9FD4; stroke-width: 1.15; opacity: 0.86; }
+.scr-wing__line--low { opacity: 0.72; }
+.scr-wing__dot { fill: #D8FBFF; stroke: #35C8FF; stroke-width: 1; filter: drop-shadow(0 0 3px rgba(80, 220, 255, 0.95)); }
+.scr-wing__ticks { fill: none; stroke: #55C4EF; stroke-width: 1.6; opacity: 0.8; }
+.scr-wing__hatch { fill: none; stroke: #3A8FB8; stroke-width: 1; opacity: 0.75; }
+.scr-wing__bar--1 { fill: #23658A; }
+.scr-wing__bar--2 { fill: #2B86B2; }
+.scr-wing__bar--3 { fill: #3AAADB; }
+.scr-wing__bar--4 { fill: #66D7FF; }
 .screen-page__title-main {
-  font-size: 26px; font-weight: 700; letter-spacing: 6px; color: #FFFFFF;
-  text-shadow: 0 0 18px rgba(0, 229, 255, 0.75);
+  position: relative; z-index: 1;
+  font-size: 26px; font-weight: 700; letter-spacing: 5px; padding-left: 5px; color: #E9FAFF;
+  white-space: nowrap;
+  text-shadow: 0 0 10px rgba(82, 220, 255, 0.65), 0 0 20px rgba(0, 160, 255, 0.4), 0 1px 0 rgba(0, 45, 80, 0.75);
 }
 .screen-page__title-right {
   margin-left: auto; display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
@@ -156,6 +170,10 @@
 .scr-marquee--lead .scr-marquee__table th,
 .scr-marquee--lead .scr-marquee__table td { height: 23px; }
 .scr-leadavg { color: var(--scr-gold); font-weight: 600; }
+.scr-leadavg__num {
+  color: #FFFFFF; font-weight: 700; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px rgba(90, 200, 255, 0.55);
+}
 .screen-page__supplier-panel { grid-column: 1 / 3; grid-row: 2; }
 
 /* ---------- 面板：标题胶囊徽标 + 右侧延伸线 ---------- */
@@ -252,22 +270,35 @@
   position: absolute; right: 4px; bottom: 8px; z-index: 2;
   display: flex; align-items: flex-end; pointer-events: none;
 }
-.scr-mapbox__badge span {
-  font-size: 12px; color: var(--scr-data); writing-mode: horizontal-tb;
-}
-.scr-mapbox__badge b {
-  display: block; margin-top: 2px; font-size: 10.5px; font-weight: 700; color: var(--scr-yellow);
-  font-variant-numeric: tabular-nums;
-}
 .scr-mapbox__tip {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
-  height: 87.5px; min-width: 96px; padding: 5px 8px;
-  border: 1px solid rgba(48, 135, 192, 0.45); background: rgba(2, 28, 50, 0.68);
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  height: 87.5px; min-width: 112px; padding: 0;
+  border: 0; background: transparent;
+}
+/* 标题与 TOP3 标题同字体 / 字号 / 颜色 / 行高（顶部对齐） */
+.scr-mapbox__tip-title {
+  display: block; padding-bottom: 4px; margin-bottom: 4px; text-align: center;
+  font-size: 11px; line-height: 16.5px; font-weight: 700; letter-spacing: .5px;
+  color: var(--scr-blue-2); white-space: nowrap;
+}
+/* 两行内容合计高度 = TOP3 三行（63px）：每行 31.5px，字号放大填满区块 */
+.scr-mapbox__badge #scrMapAmt {
+  display: flex; flex: 1 1 0; align-items: center; justify-content: center; margin-top: 0;
+  font-size: 11.2px; font-weight: 700; line-height: 1.2; color: var(--scr-yellow);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.scr-mapbox__badge #scrMapAmt i {
+  margin-left: 2px; color: var(--scr-data); font-size: 8.4px; font-style: normal; font-weight: 400;
 }
 .scr-mapbox__rate,
 #scrMapRate {
-  display: block; position: static; margin-top: 2px; color: var(--scr-yellow); font-size: 10.5px; font-weight: 700;
-  font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2;
+  display: flex; flex: 1 1 0; align-items: center; justify-content: center; position: static; margin-top: 0; padding: 0;
+  color: #D5E6F4; font-size: 11.2px; font-weight: 400; line-height: 1.2;
+  font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.scr-mapbox__rate b,
+#scrMapRate b {
+  margin-left: 3px; color: var(--scr-yellow); font-size: 11.2px; font-weight: 700;
 }
 /* 地图左下角：全国采购额前三省区（无边框 / 无底纹，自然落在底板上，标题居中） */
 .scr-mapbox__top3 {
@@ -287,19 +318,6 @@
 .scr-mapbox__top3-row > span:not(.ck-medal) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scr-mapbox__top3-row b { flex: 0 0 auto; color: var(--scr-yellow); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scr-mapbox__top3-row b i { margin-left: 2px; color: var(--scr-data); font-size: 9px; font-style: normal; font-weight: 400; }
-/* 地图热力色阶图例（颜色越深采购额越高） */
-.scr-mapbox__legend {
-  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3;
-  display: flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap;
-  font-size: 9px; color: var(--scr-data); opacity: 0.9;
-}
-.scr-mapbox__legend span { margin-right: 2px; }
-.scr-mapbox__legend em { font-style: normal; }
-.scr-mapbox__legend-bar {
-  display: inline-block; width: 32px; height: 6px; border-radius: 2px;
-  border: 1px solid rgba(90, 160, 210, 0.4);
-  background: linear-gradient(90deg, rgb(22, 50, 88), rgb(44, 124, 235));
-}
 .scr-suptab { cursor: default; }
 @keyframes scrBarRise { from { opacity: .25; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -429,7 +447,7 @@
   .screen-page__side .scr-kv { padding-left: 6px; padding-right: 6px; }
   .screen-page__side .scr-kv__value { font-size: 15px; }
   .scr-mapbox__top3 { width: 122px; padding: 6px 7px; }
-  .scr-mapbox__tip { height: 99.5px; }
+  .scr-mapbox__tip { height: 99.5px; padding: 6px 0; }
   .scr-mapbox__top3-row { font-size: 10px; }
   .scr-mapbox__top3-row b { font-size: 10px; }
   .screen-page__overview-panel .scr-kvrow { padding: 0 8px; gap: 4px; }
