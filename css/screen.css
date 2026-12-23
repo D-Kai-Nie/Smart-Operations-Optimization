@@ -266,8 +266,14 @@
   box-shadow: 0 0 12px rgba(0, 180, 255, 0.12), inset 0 0 12px rgba(0, 180, 255, 0.08);
   opacity: .28;
 }
+/* 角标容器：宽度 / 左偏移跟随地图等比 contain 后的实际绘制区域（由 JS 写入 CSS 变量），
+   避免宽屏下地图居中留白时左右角标仍被钉在整块区域边框上 */
+.scr-mapbox__corner {
+  position: absolute; top: 0; bottom: 0; z-index: 3; pointer-events: none;
+  left: var(--map-fit-left, 4px); width: var(--map-fit-w, calc(100% - 8px));
+}
 .scr-mapbox__badge {
-  position: absolute; right: 4px; bottom: 8px; z-index: 2;
+  position: absolute; right: 0; bottom: 8px; z-index: 2;
   display: flex; align-items: flex-end; pointer-events: none;
 }
 .scr-mapbox__tip {
@@ -284,11 +290,11 @@
 /* 两行内容合计高度 = TOP3 三行（63px）：每行 31.5px，字号放大填满区块 */
 .scr-mapbox__badge #scrMapAmt {
   display: flex; flex: 1 1 0; align-items: center; justify-content: center; margin-top: 0;
-  font-size: 11.2px; font-weight: 700; line-height: 1.2; color: var(--scr-yellow);
+  font-size: 12.32px; font-weight: 700; line-height: 1.2; color: var(--scr-yellow);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .scr-mapbox__badge #scrMapAmt i {
-  margin-left: 2px; color: var(--scr-data); font-size: 8.4px; font-style: normal; font-weight: 400;
+  margin-left: 2px; color: var(--scr-data); font-size: 9.24px; font-style: normal; font-weight: 400;
 }
 .scr-mapbox__rate,
 #scrMapRate {
@@ -302,7 +308,7 @@
 }
 /* 地图左下角：全国采购额前三省区（无边框 / 无底纹，自然落在底板上，标题居中） */
 .scr-mapbox__top3 {
-  position: absolute; left: 4px; bottom: 8px; z-index: 4; width: 136px; padding: 0;
+  position: absolute; left: 0; bottom: 8px; z-index: 4; width: 136px; padding: 0;
   border: 0; background: transparent; box-shadow: none; pointer-events: none;
 }
 .scr-mapbox__top3-head {

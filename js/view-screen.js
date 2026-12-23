@@ -252,11 +252,13 @@
       kv('本年度总采购额', h.yearAmt, '亿元', 2, '本年度总采购额：21 家二级单位年度采购额汇总；来源：采购管理系统；数据截至 ' + D.dataSnapshot.asOf) +
       kv('上年度总采购额', h.lastYearAmt, '亿元', 2, '上年度总采购额：21 家二级单位上年度采购额汇总；来源：采购管理系统；数据截至 ' + D.dataSnapshot.asOf) + '</div>' +
       '        <div class="scr-mapbox"><div class="scr-chart" id="scrMap"></div>' +
-      '          <div class="scr-mapbox__badge"><div class="scr-mapbox__tip">' +
-      '            <span class="scr-mapbox__tip-title">省市区采购额</span><b id="scrMapAmt"></b>' +
-      '            <em class="scr-mapbox__rate" id="scrMapRate"></em>' +
-      '          </div></div>' +
-      '          <div class="scr-mapbox__top3">' + mapTop3() + '</div>' +
+      '          <div class="scr-mapbox__corner">' +
+      '            <div class="scr-mapbox__badge"><div class="scr-mapbox__tip">' +
+      '              <span class="scr-mapbox__tip-title">省市区采购额</span><b id="scrMapAmt"></b>' +
+      '              <em class="scr-mapbox__rate" id="scrMapRate"></em>' +
+      '            </div></div>' +
+      '            <div class="scr-mapbox__top3">' + mapTop3() + '</div>' +
+      '          </div>' +
       '</div>' +
       '      </div>' +
       '    </section>';
@@ -347,8 +349,27 @@
   D.pages.screen.after = function (root) {
     const mapEl = root.querySelector('#scrMap');
     const mapBox = root.querySelector('.scr-mapbox');
+    /* 地图角标与地图实际绘制宽度对齐（按等比 contain 的宽或高受约束结果） */
+    function fitMapOverlay() {
+      if (!mapBox) return;
+      const el = mapEl || mapBox;
+      const w = Math.max(240, Math.round(el.clientWidth || 520));
+      const h = Math.max(160, Math.round(el.clientHeight || 0));
+      const k = Math.min(Math.max(1, w - 8) / 1000, Math.max(1, h - 8) / 760);
+      const mw = 1000 * k;
+      mapBox.style.setProperty('--map-fit-w', mw.toFixed(1) + 'px');
+      mapBox.style.setProperty('--map-fit-left', ((w - mw) / 2).toFixed(1) + 'px');
+    }
+    fitMapOverlay();
+    if (mapBox && typeof ResizeObserver !== 'undefined') {
+      const ovRo = new ResizeObserver(function () { fitMapOverlay(); });
+      ovRo.observe(mapBox);
+      D.onLeave(function () { ovRo.disconnect(); });
+    }
+
     /* 省份焦点：采购额决定省份颜色与轮跳顺序；焦点位置只有微弱光晕 */
     function drawMapFocus() {
+      fitMapOverlay();
       if (!mapEl) return;
       const rows = D.provincePurchaseDist();
       if (!rows.length) return;
